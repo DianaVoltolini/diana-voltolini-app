@@ -11,7 +11,7 @@ const headers = { "Cache-Control": "no-store" };
 const reply = (body: Record<string, unknown>, status = 200) =>
   NextResponse.json(body, { status, headers });
 
-export async function POST() {
+export async function POST(request: Request) {
   // Fail-closed: ativar SOMENTE após homologação das migrações e fluxo de pagamento.
   if (process.env.FISCAL_RENEWAL_RESERVATION_ENABLED !== "1") {
     return reply({ error: "Reserva de renovação indisponível." }, 503);
@@ -21,6 +21,12 @@ export async function POST() {
   const { data, error } = await auth.auth.getClaims();
   const userId = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
   if (error || !userId) return reply({ error: "Autenticação necessária." }, 401);
+
+  const input = await request.json().catch(() => null);
+  const method = input?.method;
+  if (method !== "pix" && method !== "boleto") {
+    return reply({ error: "Escolha PIX ou boleto." }, 400);
+  }
 
   const db = getSupabaseAdmin();
   const { data: subscriptions, error: subsError } = await db
@@ -43,6 +49,7 @@ export async function POST() {
   const { data: reserved, error: reserveError } = await db.rpc("reserve_fiscal_renewal", {
     p_subscription_id: subscriptions[0].id,
     p_user_id: userId,
+    p_payment_method: method,
   });
 
   if (reserveError) {

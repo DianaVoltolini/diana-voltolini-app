@@ -3,7 +3,7 @@ import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
-import {getFiscalAccess} from "@/lib/fiscal/subscription-access";
+import {fiscalDate,getFiscalAccess,shiftFiscalDate} from "@/lib/fiscal/subscription-access";
 import {getEbookPurchaseAccess} from "@/lib/ebooks/purchase-access";
 import styles from "./dashboard.module.css";
 
@@ -29,7 +29,9 @@ export default async function PainelPage(){
  const encounterBought=ebookAccess.hasEncounterOrder;
  const latest=diagnostics[0],pending=diagnostics.filter(x=>requiresAction(x.status)).length;
  const display=(profile?.full_name?.trim().split(/\s+/)[0]||"Cliente");
- const hasPurchases=diagnostics.length>0||ebookBought||encounterBought||access.allowed;
+ const renewalOpen=access.allowed&&!access.cancellationRequested&&access.paidUntil&&
+  fiscalDate(new Date())>=shiftFiscalDate(fiscalDate(new Date(access.paidUntil)),-10);
+ const hasPurchases=diagnostics.length>0||ebookBought||encounterBought||Boolean(access.subscriptionId);
  return <main className={styles.page}><div className={styles.container}>
   <section className={styles.hero}>
    <div><p className={styles.heroEyebrow}>BEM-VINDO AO SEU ESPAÇO</p><h1>Olá, {display}.</h1><p>Que bom ter você por aqui! Este é o seu espaço para acompanhar seus diagnósticos, acessar os materiais que adquiriu e consultar as novidades da sua assinatura. Tudo organizado para você continuar de onde parou.</p></div>
@@ -40,7 +42,7 @@ export default async function PainelPage(){
     {latest&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>DX</span><span className={styles.chip}>{latest.status==="completed"?"Concluído":requiresAction(latest.status)?"Precisa de atenção":"Em acompanhamento"}</span></div><h3>Diagnóstico Expresso IBS/CBS</h3><p>{latest.status==="completed"?"Seu resultado está disponível para consulta.":requiresAction(latest.status)?"Confira as informações ou documentos necessários para continuar.":"Acompanhe o andamento, os documentos e as etapas da análise."}</p><div className={styles.cardMeta}>Protocolo {latest.code}</div><Link href={`/painel/diagnosticos/${latest.id}`}>Acompanhar diagnóstico <span>→</span></Link></article>}
     {encounterBought&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>LIVE</span><span className={styles.chip}>Inscrição confirmada</span></div><h3>Reforma Tributária na Prática</h3><p>Seu encontro online está marcado para 21/01/2027, das 19h30 às 21h, pelo Google Meet.</p><div className={styles.cardMeta}>Orientações de acesso serão informadas separadamente</div><Link href="/painel/encontro-online">Ver encontro e confirmar presença <span>→</span></Link></article>}
     {ebookBought&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>PDF</span><span className={styles.chip}>{ebookAccess.directEbookActive?"Disponível":"Prazo encerrado"}</span></div><h3>IBS e CBS na Prática</h3><p>{ebookAccess.isActive?"Seu e-book está disponível para consulta e download.":"Seu prazo de acesso ao PDF terminou. A Área do Cliente permanece acessível."}</p><div className={styles.cardMeta}>Material digital · 90 dias após o pagamento</div><Link href="/painel/ebooks">Ver meus e-books <span>→</span></Link></article>}
-    {access.allowed&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>FP</span><span className={styles.chip}>{access.grace?"Carência":"Assinatura ativa"}</span></div><h3>Fiscal na Prática</h3><p>Leia as atualizações e análises exclusivas da biblioteca.</p><div className={styles.cardMeta}>{access.paidUntil?"Período pago até "+dateBR(access.paidUntil):"Acesso disponível"}</div><Link href="/painel/assinatura">Acessar assinatura <span>→</span></Link></article>}
+    {access.subscriptionId&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>FP</span><span className={styles.chip}>{!access.allowed?"Assinatura vencida":access.grace?"Carência":"Assinatura ativa"}</span></div><h3>Fiscal na Prática</h3><p>{!access.allowed?"Sua assinatura venceu. Reative para voltar a acessar os conteúdos.":renewalOpen?"Confira o vencimento e as opções de renovação.":"Leia as atualizações e análises exclusivas da biblioteca."}</p><div className={styles.cardMeta}>{access.paidUntil?"Período pago até "+dateBR(access.paidUntil):"Acesso disponível"}</div><Link href={renewalOpen||!access.allowed?"/painel/assinatura#renovacao":"/painel/assinatura"}>{!access.allowed?"Reativar assinatura":renewalOpen?"Quero renovar":"Acessar assinatura"} <span>→</span></Link></article>}
     {!hasPurchases&&<div className={styles.empty}><h3>Seu portal está pronto</h3><p>Comece explorando os materiais fiscais gratuitos ou conheça os produtos e serviços disponíveis.</p><Link href="/painel/assinatura">Explorar biblioteca fiscal →</Link></div>}
    </div>
   </section>
