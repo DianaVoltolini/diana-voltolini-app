@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 
 export default function RenewalRequest({ issuanceEnabled = false, financialEnabled = false, existingInvoiceId = null, existingOrderState = null, actionLabel = "Solicitar renovação" }: { issuanceEnabled?: boolean; financialEnabled?: boolean; existingInvoiceId?: string | null; existingOrderState?: string | null; actionLabel?: string }) {
   const router = useRouter();
+  const [method, setMethod] = useState<"pix" | "boleto" | "">("");
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   async function prepare() {
-    if (working) return;
+    if (working || (!existingInvoiceId && !method)) return;
     setWorking(true);
     setMessage(null);
     try {
@@ -19,6 +20,7 @@ export default function RenewalRequest({ issuanceEnabled = false, financialEnabl
         const response = await fetch("/api/fiscal/renewal/reserve", {
           method: "POST", credentials: "same-origin", cache: "no-store",
           headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ method }),
         });
         const result: unknown = await response.json();
         const data = result && typeof result === "object"
@@ -90,7 +92,15 @@ export default function RenewalRequest({ issuanceEnabled = false, financialEnabl
   }
 
   return <div style={{marginTop:12}}>
-    <button type="button" onClick={prepare} disabled={working}
+    {!existingInvoiceId && <label style={{display:"block",marginBottom:8}}>
+      Forma de pagamento{" "}
+      <select value={method} onChange={event => setMethod(event.target.value === "pix" ? "pix" : event.target.value === "boleto" ? "boleto" : "")} disabled={working}>
+        <option value="">Selecione</option>
+        <option value="pix">PIX</option>
+        <option value="boleto">Boleto</option>
+      </select>
+    </label>}
+    <button type="button" onClick={prepare} disabled={working || (!existingInvoiceId && !method)}
       style={{display:"inline-block",background:"#102033",color:"#fff",padding:"11px 16px",
         border:0,borderRadius:8,fontWeight:750,cursor:working?"wait":"pointer"}}>
       {working ? "Verificando..." : existingInvoiceId ? "Consultar renovação" : actionLabel}
