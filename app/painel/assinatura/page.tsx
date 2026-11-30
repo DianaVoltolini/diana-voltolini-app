@@ -10,6 +10,7 @@ import ProductPage from "../product-page";
 import ProductOffer from "../product-offer";
 import FiscalLibrary from "./fiscal-library";
 import styles from "./subscription-layout.module.css";
+import libraryStyles from "./library.module.css";
 export const metadata:Metadata={title:"Fiscal na Prática | Minha assinatura",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
 export default async function SubscriptionPage({searchParams}:{searchParams:Promise<{entrega?:string}>}){
@@ -108,6 +109,10 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  </div></details>
  </div>
  </div>}
+ {active&&<article className={libraryStyles.feature}>
+  <div><h2>Central de Rejeições</h2><p>Pesquise uma rejeição da NF-e pelo código ou pela mensagem do ERP.</p></div>
+  <Link className={libraryStyles.featureLink} href="/painel/assinatura/central-de-rejeicoes">Consultar rejeições →</Link>
+ </article>}
  {articlesError?<p role="alert">Não foi possível carregar seus conteúdos.</p>:<FiscalLibrary initialDelivery={selected} articles={(articles??[]).filter(a=>active||a.visibility==="public")}/>}
  </section>
  </ProductPage>;
