@@ -30,7 +30,8 @@ test("Torre visualiza PDF enviado com autorização administrativa",()=>{
  assert.match(admin,/await requireAdmin\(\)/);
  assert.match(admin,/buildFiscalProposalPdf/);
  assert.match(admin,/Cache-Control":"private, no-store/);
- assert.match(detail,/Visualizar PDF/);
+ assert.match(detail,/Ver Proposta/);
+ assert.match(detail,/PDF/);
 });
 test("endereço antigo aponta para o novo site público",()=>{
  assert.match(landing,/redirect\("https:\/\/dianavoltolini\.com\.br\/solicitar-analise-fiscal"/);

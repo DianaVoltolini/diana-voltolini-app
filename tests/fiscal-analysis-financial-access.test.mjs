@@ -27,12 +27,10 @@ test("cliente consegue conferir pagamentos e acessar atendimento vinculado",()=>
  assert.match(code,/Verificar pagamento confirmado/);
  assert.match(code,/\/painel\/analises-fiscais\/"/); 
 });
-test("Proposta aceita permite consultar cobrança existente, sem gerar nova",()=>{
+test("link antigo da Proposta redireciona ao site principal, mantendo a identidade do token",()=>{
  const code=read("app/proposta/analise-fiscal/[token]/page.tsx");
- assert.match(code,/\.in\("status",\["sent","accepted"\]\)/);
- assert.match(code,/getFiscalProposalPayment\(q\)/);
- assert.match(code,/payment\.state==="pending"/);
- assert.match(code,/payment\.state==="paid"/);
+ assert.match(code,/https:\/\/dianavoltolini\.com\.br\/proposta\/analise-fiscal\//);
+ assert.match(code,/^[\s\S]*redirect\(/);
  const payment=read("lib/fiscal/analysis-proposal-payment.ts");
  assert.match(payment,/fiscal_analysis_quote_id/);
  assert.match(payment,/fiscal_analysis_quote_version/);

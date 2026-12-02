@@ -19,17 +19,17 @@ test("rascunho não exige validade manual nem inicia prazo comercial",()=>{
 });
 test("envio efetiva prazo e token juntos somente após sucesso SMTP",()=>{
  const action=read("app/torre/analises-fiscais/send-quote-action.ts");
- assert.match(action,/const sentAt=new Date\(\)\.toISOString\(\)/);
- assert.match(action,/const expiresAt=fiscalProposalExpiresAt\(new Date\(sentAt\)\)/);
+ assert.match(action,/const proposedSentAt=new Date\(\)\.toISOString\(\)/);
+ assert.match(action,/const proposedExpiresAt=fiscalProposalExpiresAt\(new Date\(proposedSentAt\)\)/);
  assert.match(action,/valid_until:expiresAt,token_expires_at:expiresAt/);
  assert.match(action,/email_delivery_state:"failed"/);
  assert.doesNotMatch(action,/FISCAL_ANALYSIS_VARIABLE_CHECKOUT_ENABLED/);
  assert.match(action,/Proposta de Análise Fiscal Individual/);
 });
-test("cliente visualiza data e hora exatas no horário de Brasília",()=>{
+test("proposta pública é servida pelo site principal e preserva o prazo comercial",()=>{
  const page=read("app/proposta/analise-fiscal/[token]/page.tsx");
- assert.match(page,/Sua Proposta de Análise Fiscal Individual/);
- assert.match(page,/fiscalProposalExpiresLabel\(q\.valid_until\)/);
- assert.match(page,/horário de Brasília/);
- assert.doesNotMatch(page,/Orçamento|orçamento/);
+ const validity=read("lib/fiscal/proposal-validity.ts");
+ assert.match(page,/redirect\("https:\/\/dianavoltolini\.com\.br\/proposta\/analise-fiscal\//);
+ assert.match(validity,/fiscalProposalExpiresLabel/);
+ assert.match(validity,/America\/Sao_Paulo/);
 });

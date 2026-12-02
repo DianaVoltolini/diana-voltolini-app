@@ -27,9 +27,7 @@ test("Torre habilita envio com SMTP e token, e mantém checkout separado",()=>{
  assert.match(listing,/Assinatura segura do link de Proposta/);
  assert.match(listing,/Checkout individual habilitado neste aplicativo/);
 });
-test("cliente só segue ao checkout mediante ação expressa após Proposta enviada",()=>{
- assert.match(proposal,/q\.status==="sent"&&process\.env\.FISCAL_ANALYSIS_VARIABLE_CHECKOUT_ENABLED==="1"/);
- assert.match(proposal,/Aprovar Proposta e contratar/);
- assert.match(proposal,/checkout\/ANALISE-FISCAL-INDIVIDUAL\?proposta=/);
- assert.match(proposal,/Abrir esta Proposta não gera cobrança/);
+test("link público da Proposta sai do aplicativo, mas envio segue independente do financeiro",()=>{
+ assert.match(proposal,/redirect\("https:\/\/dianavoltolini\.com\.br\/proposta\/analise-fiscal\//);
+ assert.doesNotMatch(send,/FISCAL_ANALYSIS_VARIABLE_CHECKOUT_ENABLED/);
 });
