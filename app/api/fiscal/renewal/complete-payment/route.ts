@@ -14,8 +14,9 @@ type Remote = {state?: string; reason?: string; paymentLinkAvailable?: boolean};
 export async function POST(request: NextRequest) {
   if (process.env.FISCAL_RENEWAL_PANEL_FINANCIAL_ENABLED !== "1")
     return respond({error:"Pagamento da renovação indisponível."},503);
+  // A origem pública pode diferir da URL interna recebida atrás do proxy.
   const origin=request.headers.get("origin");
-  if(origin && origin !== request.nextUrl.origin) return respond({error:"Origem inválida."},403);
+  if(origin && origin !== request.nextUrl.origin && origin !== "https://app.dianavoltolini.com.br") return respond({error:"Origem inválida."},403);
   const auth=await createClient();
   const {data,error}=await auth.auth.getClaims();
   const uid=typeof data?.claims?.sub==="string"?data.claims.sub:null;

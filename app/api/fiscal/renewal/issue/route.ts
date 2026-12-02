@@ -15,8 +15,9 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export async function POST(request: NextRequest) {
   if (process.env.FISCAL_RENEWAL_PANEL_ISSUANCE_ENABLED !== "1")
     return reply({error:"Emissão de renovação indisponível."},503);
+  // A origem pública pode diferir da URL interna recebida atrás do proxy.
   const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin)
+  if (origin && origin !== request.nextUrl.origin && origin !== "https://app.dianavoltolini.com.br")
     return reply({error:"Origem inválida."},403);
   const auth = await createClient();
   const {data,error} = await auth.auth.getClaims();
