@@ -183,7 +183,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
    {qs.error?<p className={css.error}>Não foi possível consultar as Propostas.</p>:
    quoteList.length===0?<p className={css.note}>Nenhuma Proposta preparada.</p>:
    <div className={css.tableScroll}><table className={css.table}><thead><tr><th>Versão</th><th>Valor</th><th>Prazo</th><th>Validade</th><th>Status</th><th>Documento</th></tr></thead>
-   <tbody>{quoteList.map(q=><tr key={q.id}><td>v{q.version}</td><td>{money(q.amount_cents)}</td><td>{q.delivery_business_days} dias úteis</td><td>{q.status==="draft"?"3 dias após envio":fiscalProposalExpiresLabel(q.valid_until)}</td><td>{q.status==="draft"?"Rascunho":q.status}</td><td><a className={css.link} href={"/torre/analises-fiscais/"+request.id+"/proposta/"+q.id} target="_blank" rel="noopener noreferrer">Visualizar PDF</a></td></tr>)}</tbody></table></div>}
+   <tbody>{quoteList.map(q=><tr key={q.id}><td>v{q.version}</td><td>{money(q.amount_cents)}</td><td>{q.delivery_business_days} dias úteis</td><td>{q.status==="draft"?"3 dias após envio":fiscalProposalExpiresLabel(q.valid_until)}</td><td>{q.status==="draft"?"Rascunho":q.status}</td><td><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><Link className={css.link} href={"/torre/analises-fiscais/"+request.id+"/proposta/"+q.id+"/visualizar"}>Ver Proposta</Link><a className={css.link} href={"/torre/analises-fiscais/"+request.id+"/proposta/"+q.id} target="_blank" rel="noopener noreferrer">PDF</a></div></td></tr>)}</tbody></table></div>}
   </section>
   <div className={css.grid}>
    <section className={css.section}><h2>Documentos anexados</h2>
