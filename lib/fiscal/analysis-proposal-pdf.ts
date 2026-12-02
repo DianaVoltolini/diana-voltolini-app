@@ -1,5 +1,5 @@
 import "server-only";
-import {PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage} from "pdf-lib";
+import {PDFDocument, StandardFonts, rgb, type PDFPage} from "pdf-lib";
 
 export type FiscalProposalPdfData={
  protocol:string;customerName:string;scope:string;notes:string|null;
@@ -59,19 +59,19 @@ export async function buildFiscalProposalPdf(data:FiscalProposalPdfData):Promise
   }
  };
  newPage();
- heading("PROPOSTA DE ANALISE FISCAL INDIVIDUAL");
- paragraph("Solicitacao: "+data.protocol+"   |   Versao: "+data.version);
+ heading("PROPOSTA DE ANÁLISE FISCAL INDIVIDUAL");
+ paragraph("Solicitação: "+data.protocol+"   |   Versão: "+data.version);
  paragraph("Cliente: "+data.customerName);
- paragraph("Emissao: "+date(data.issuedAt));
- heading("Escopo da analise");
+ paragraph("Emissão: "+date(data.issuedAt));
+ heading("Escopo da análise");
  paragraph(data.scope);
- heading("Condicoes comerciais");
+ heading("Condições comerciais");
  paragraph("Valor total: "+money(data.amountCents));
  paragraph("Prazo de entrega: "+data.deliveryBusinessDays+" dia(s) util(eis), conforme as condicoes da Proposta.");
- paragraph("Validade: ate "+date(data.validUntil)+" (horario de Brasilia).");
- if(data.notes?.trim()){heading("Observacoes");paragraph(data.notes);}
- heading("Contratacao");
- paragraph("Esta Proposta nao representa cobranca ou contratacao automatica. Para contratar, utilize o botao do e-mail recebido e conclua o checkout seguro. O atendimento e liberado apos confirmacao do pagamento.");
+ paragraph("Validade: até "+date(data.validUntil)+" (horário de Brasília).");
+ if(data.notes?.trim()){heading("Observações");paragraph(data.notes);}
+ heading("Contratação");
+ paragraph("Esta Proposta não representa cobrança ou contratação automática. Para contratar, utilize o botão do e-mail recebido e conclua o checkout seguro. O atendimento é liberado após confirmação do pagamento.");
  footer();
  return pdf.save();
 }
