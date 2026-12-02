@@ -120,7 +120,9 @@ export async function updateSession(
     pathname === "/api/marketing/welcome/run" ||
     pathname === "/api/marketing/manual-queue/run" ||
     pathname === "/api/marketing/blog-news/run" ||
-    pathname === "/newsletter/descadastrar";
+    pathname === "/newsletter/descadastrar" ||
+    pathname === "/solicitar-analise-fiscal" ||
+    /^\\/proposta\\/analise-fiscal\\/[a-f0-9]{64}$/.test(pathname);
 
   if (
     !userId &&
