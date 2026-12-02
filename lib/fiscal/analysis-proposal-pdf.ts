@@ -12,10 +12,10 @@ const money=(n:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency
 const date=(s:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(s));
 /* StandardFonts usam WinAnsi. Evitar símbolos que não possam ser codificados. */
 function clean(s:string){
- return s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
-  .replace(/[\u2013\u2014]/g,"-").replace(/[\u2018\u2019]/g,"'")
-  .replace(/[\u201C\u201D]/g,'"').replace(/[^\x20-\x7e\n]/g," ");
+ return s.replace(/[\u2013\u2014]/g,"-").replace(/[\u2018\u2019]/g,"'")
+  .replace(/[\u201C\u201D]/g,'"').replace(/[^\x20-\x7e\u00a0-\u00ff\n]/g," ");
 }
+
 export async function buildFiscalProposalPdf(data:FiscalProposalPdfData):Promise<Uint8Array>{
  const pdf=await PDFDocument.create();pdf.setTitle("Proposta de Analise Fiscal Individual - "+data.protocol);
  pdf.setAuthor("Diana Voltolini");
