@@ -122,7 +122,7 @@ export async function updateSession(
     pathname === "/api/marketing/blog-news/run" ||
     pathname === "/newsletter/descadastrar" ||
     pathname === "/solicitar-analise-fiscal" ||
-    /^\\/proposta\\/analise-fiscal\\/[a-f0-9]{64}$/.test(pathname);
+    /^\/proposta\/analise-fiscal\/[a-f0-9]{64}$/.test(pathname);
 
   if (
     !userId &&
