@@ -6,6 +6,16 @@ import styles from "../library.module.css";
 const code = "1080";
 const message = "Rejeição: Total de IBS UF difere da soma dos itens";
 
+const icmsStTitle = "Erro de validação · Alíquota de ICMS-ST esperada";
+const icmsStSearchText = [
+  icmsStTitle,
+  "EspdManNF Validacao Exception",
+  "EspdSchemaValidationException",
+  "vICMSST pICMSST",
+  "Falha ao Validar Lote para Envio",
+  "This element is not expected Expected is",
+].join(" ");
+
 function normalize(value: string) {
   return value
     .normalize("NFD")
@@ -18,8 +28,12 @@ function normalize(value: string) {
 export default function RejectionLookup() {
   const [search, setSearch] = useState("");
   const term = normalize(search);
-  const matches = !term || term.split(" ").includes(code) ||
+  const matchesIbs = !term || term.split(" ").includes(code) ||
     normalize(code + " " + message).includes(term);
+
+  const matchesIcmsSt = !term || normalize(icmsStSearchText).includes(term) ||
+    /\bvicmsst\b.*\bpicmsst\b/.test(term);
+  const count = Number(matchesIbs) + Number(matchesIcmsSt);
 
   return (
     <>
@@ -27,15 +41,15 @@ export default function RejectionLookup() {
         Código ou mensagem do ERP
         <input
           type="search"
-          placeholder="Ex.: 1080 ou Total de IBS UF"
+          placeholder="Ex.: 1080, ICMS-ST ou pICMSST"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
       </label>
       <p className={styles.count} role="status">
-        {matches ? "1 ficha disponível" : "Nenhuma ficha encontrada"}
+        {count === 0 ? "Nenhuma ficha encontrada" : count === 1 ? "1 ficha disponível" : `${count} fichas disponíveis`}
       </p>
-      {matches ? (
+      {matchesIbs && (
         <article className={styles.card}>
           <h3>{code} · {message}</h3>
           <details>
@@ -74,9 +88,56 @@ export default function RejectionLookup() {
             </div>
           </details>
         </article>
-      ) : (
+      )}
+      {matchesIcmsSt && (
+        <article className={styles.card}>
+          <h3>{icmsStTitle}</h3>
+          <details>
+            <summary>Ver ficha</summary>
+            <h4>O que conferir primeiro</h4>
+            <p>
+              Abra a nota no seu sistema emissor. Na aba de impostos de cada item
+              com ICMS-ST, confira se a alíquota de ICMS-ST (o percentual) está
+              preenchida. Confira também se o sistema calculou o valor do imposto
+              em reais.
+            </p>
+            <h4>Por que a nota não foi enviada?</h4>
+            <p>
+              Na conferência antes do envio, o sistema encontrou o valor do
+              ICMS-ST onde esperava encontrar primeiro a alíquota. A mensagem
+              é um erro de validação do emissor e não traz um código de rejeição
+              da Sefaz.
+            </p>
+            <h4>Como corrigir</h4>
+            <ol>
+              <li>Se a operação tem ICMS-ST e a alíquota estiver em branco, confira a alíquota aplicável com o responsável fiscal e preencha o campo de ICMS-ST do item.</li>
+              <li>Se a operação não tem ICMS-ST, peça ao responsável fiscal para revisar a tributação do item. Evite preencher uma alíquota só para passar pela validação.</li>
+              <li>Salve, recalcule a nota se o sistema tiver essa opção e tente emitir novamente.</li>
+            </ol>
+            <h4>Quando pedir ajuda ao suporte do emissor</h4>
+            <p>
+              Se a alíquota já estiver correta na tela, o campo não aparecer ou
+              o erro continuar, envie ao suporte a mensagem completa e o número
+              do item, se conhecido. Peça que confira no XML gerado se a alíquota
+              (<code>pICMSST</code>) saiu antes do valor (<code>vICMSST</code>) e
+              indique qual configuração precisa ser ajustada.
+            </p>
+            <div className={styles.cardFoot}>
+              <span>MOC 7.0 · Anexo I · Campos N22 e N23 · Revisão em 02/12/2026</span>
+              <a
+                href="https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=J%2BI%2Bv4eN00E%3D#page=28"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Leiaute oficial da NF-e ↗
+              </a>
+            </div>
+          </details>
+        </article>
+      )}
+      {count === 0 && (
         <div className={styles.empty}>
-          <p>Tente pesquisar pelo código da rejeição ou por um trecho da mensagem do ERP.</p>
+          <p>Tente pesquisar pelo código ou por um trecho da mensagem do ERP.</p>
         </div>
       )}
     </>
