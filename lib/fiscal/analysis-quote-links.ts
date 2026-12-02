@@ -1,6 +1,6 @@
 import {createHmac,createHash,timingSafeEqual} from "node:crypto";
 
-const SITE="https://app.dianavoltolini.com.br";
+const SITE="https://dianavoltolini.com.br";
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export function moneyBR(cents:number){
  return new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
