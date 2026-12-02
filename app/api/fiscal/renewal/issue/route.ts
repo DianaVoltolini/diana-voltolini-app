@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "no-store" };
 const reply = (x: Record<string, unknown>, status=200) =>
   NextResponse.json(x,{status,headers:noStore});
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: NextRequest) {
   if (process.env.FISCAL_RENEWAL_PANEL_ISSUANCE_ENABLED !== "1")
