@@ -11,8 +11,8 @@ const dashboard=read("app/torre/analises-fiscais/page.tsx");
 test("PDF da Proposta inclui escopo, valor, prazo, validade, observações e marca",()=>{
  assert.match(pdf,/PDFDocument\.create/);
  assert.match(pdf,/DIANA VOLTOLINI/);
- assert.match(pdf,/Escopo da analise/);
- assert.match(pdf,/Condicoes comerciais/);
+ assert.match(pdf,/Escopo da análise/);
+ assert.match(pdf,/Condições comerciais/);
  assert.match(pdf,/data\.notes/);
  assert.match(pdf,/data\.validUntil/);
  assert.match(pdf,/ensure\(lineHeight\)/);
