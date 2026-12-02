@@ -2,3 +2,32 @@
 
 /* O conteúdo é a prioridade; detalhes financeiros ficam recolhidos. */
 .manageDetails{align-self:center;border:1px solid #e1e7ee;border-radius:9px;padding:12px 15px;background:#fafbfd}.manageDetails summary{font-size:13px;color:#8a680e;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none}.manageDetails summary::-webkit-details-marker{display:none}.manageDetails[open] summary{padding-bottom:12px;border-bottom:1px solid #e1e7ee}.manageDetails .renewalPanel{border:0;padding:15px 0 0}.subscriptionCard{padding:23px 27px}.subscriptionGrid{grid-template-columns:minmax(0,1fr) minmax(190px,240px);align-items:center}.statusTitle{font-size:25px}.cancelArea{border-top:1px solid #ecf0f3;padding-top:12px}@media(max-width:760px){.subscriptionGrid{grid-template-columns:1fr}.manageDetails{width:100%}}
+
+.billingNotice {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 10px 13px;
+  border-left: 2px solid #c9a227;
+  border-radius: 4px;
+  background: #fffaf0;
+  color: #415365;
+  font-size: 13px;
+}
+.billingNotice p { margin: 0; }
+.billingNotice p + p { margin-top: 5px; }
+.billingRequest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; }
+.billingRequest p { flex-basis: 100%; }
+.billingAction {
+  display: inline-block;
+  padding: 5px 10px;
+  border: 1px solid #c9a227;
+  border-radius: 6px;
+  background: #fffdf8;
+  color: #795809;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.billingNotice > .billingAction { margin-top: 6px; }
+.billingAction:disabled { opacity: .6; cursor: default; }

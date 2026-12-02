@@ -53,8 +53,14 @@ export async function POST(request: NextRequest) {
     endpoint=new URL("/api/fiscal/renewal/issue-sales-order",base);
     if(endpoint.protocol!=="https:"||!["dianavoltolini.com.br","www.dianavoltolini.com.br"].includes(endpoint.hostname))
       return reply({error:"Integração não configurada."},503);
-  }catch{return reply({error:"Integração não configurada."},503);}
-  if(secret.length<32)return reply({error:"Integração não configurada."},503);
+  }catch{
+    console.warn("[fiscal renewal] Internal site URL missing or invalid");
+    return reply({error:"Integração não configurada."},503);
+  }
+  if(secret.length<32){
+    console.warn("[fiscal renewal] Integration secret missing or invalid");
+    return reply({error:"Integração não configurada."},503);
+  }
 
   // Esta etapa faz apenas a emissão do PEDIDO de venda no Bling.
   // O lançamento financeiro e a recuperação do Pix/boleto exigem etapas
@@ -66,8 +72,10 @@ export async function POST(request: NextRequest) {
       body:JSON.stringify({invoiceId}),
       signal:AbortSignal.timeout(25000),
     });
-    if(!response.ok)
+    if(!response.ok){
+      console.warn("[fiscal renewal] Issuance rejected by site", {status:response.status});
       return reply({state:"manual_review",error:"A emissão precisa ser conferida antes de continuar. Não tente gerar outra cobrança."},409);
+    }
     const result:unknown=await response.json();
     const state=result&&typeof result==="object"&&"state" in result
       ? (result as {state?:unknown}).state:null;
@@ -76,6 +84,7 @@ export async function POST(request: NextRequest) {
     return reply({state:"bling_sales_order_created",paymentCreated:false,
       message:"Pedido preparado. O Pix ou boleto ainda não foi emitido."});
   }catch{
+    console.warn("[fiscal renewal] No valid response from issuance site");
     return reply({state:"manual_review",
       error:"Não foi possível confirmar o pedido no Bling. Nenhuma segunda tentativa deve ser realizada automaticamente."},503);
   }

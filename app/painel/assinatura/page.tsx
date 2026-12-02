@@ -58,6 +58,7 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  const formatDate=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo"}).format(new Date(value.length===10?value+"T12:00:00Z":value));
  const nextDate=nextInvoice?.due_date?formatDate(nextInvoice.due_date):access.paidUntil?formatDate(access.paidUntil):null;
  const reactivation=Boolean(access.subscriptionId)&&!active;
+ const managementDate=reactivation&&access.paidUntil?formatDate(access.paidUntil):nextDate;
  const showRenewalNotice=!access.cancellationRequested&&!!access.paidUntil&&isRenewalPeriod;
  const renewalActionReady=renewalRequestEnabled&&process.env.FISCAL_RENEWAL_RESERVATION_ENABLED==="1"&&
   process.env.FISCAL_RENEWAL_PANEL_ISSUANCE_ENABLED==="1"&&
@@ -65,6 +66,9 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  const expiredInvoice=reactivation&&!!nextInvoice?.due_date&&nextInvoice.due_date<todaySaoPaulo;
  const paymentUrl=!expiredInvoice&&pendingPayment?.payment_url?.startsWith("https://")
   ?pendingPayment.payment_url:null;
+ const orderState=typeof pendingOrder?.metadata?.checkout_state==="string"?pendingOrder.metadata.checkout_state:null;
+ const paymentMethod=pendingOrder?.metadata?.payment_method;
+ const hasBlingOrder=Boolean(pendingOrder?.provider_order_id);
  const canRequest=!expiredInvoice&&(showRenewalNotice||reactivation)&&!access.cancellationRequested&&renewalActionReady&&
   (!nextInvoice||(!pendingPayment?.payment_url&&!!nextInvoice.id));
  return <ProductPage title="Fiscal na Prática" description="Análises fiscais, materiais e orientações para aplicar na rotina de faturamento.">
@@ -77,25 +81,24 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  <p className={styles.statusTitle}>{reactivation?"Sua assinatura venceu":access.cancellationRequested?"Renovação desativada":access.grace?"Pagamento pendente": "Assinatura ativa"}</p>
  <p style={{margin:"8px 0 0",fontSize:13,color:"#65758a"}}>{reactivation?"Reative sua assinatura para voltar a acessar os conteúdos.":access.cancellationRequested&&access.paidUntil?"Acesso disponível até "+formatDate(access.paidUntil):access.grace?"Regularize o pagamento para manter o acesso após a carência.":access.paidUntil?"Acesso disponível até "+formatDate(access.paidUntil):"Consulte suas entregas."}</p>
  </div>
- {(showRenewalNotice||reactivation)&&<div id="renovacao" style={{gridColumn:"1 / -1",padding:"14px 16px",background:"#fffaf0",border:"1px solid #e8d8b2",borderRadius:10,marginTop:12}}>
-  <strong>{paymentUrl?"Aguardando pagamento":reactivation?"Reativar assinatura":access.grace?"Sua assinatura está na carência":`Sua assinatura vence em ${access.paidUntil?formatDate(access.paidUntil):nextDate}.`}</strong>
+ {(showRenewalNotice||reactivation)&&<div id="renovacao" className={styles.billingNotice}>
+  <p>{paymentUrl?<>Sua cobrança está disponível. {nextDate&&<>Vencimento em <strong>{nextDate}</strong>.</>}</>:expiredInvoice?"A solicitação anterior precisa de conferência.":nextInvoice?hasBlingOrder?"Seu pedido está em processamento.":"Solicitação registrada. A cobrança ainda não foi emitida.":reactivation?"Escolha a forma de pagamento para reativar.":access.grace?"Sua assinatura está na carência":`Sua assinatura vence em ${access.paidUntil?formatDate(access.paidUntil):nextDate}.`}</p>
   {showRenewalNotice&&!nextInvoice&&reminderDate&&todaySaoPaulo>=reminderDate&&
    <p>Renove para continuar acessando os conteúdos.</p>}
   {canRequest&&<RenewalRequest existingInvoiceId={nextInvoice?.id??null}
-   existingOrderState={typeof pendingOrder?.metadata?.checkout_state==="string"?pendingOrder.metadata.checkout_state:null}
+   existingOrderState={orderState}
    issuanceEnabled financialEnabled
    actionLabel={reactivation?"Reativar assinatura":"Quero renovar"}/>}
   {(!renewalActionReady||access.cancellationRequested)&&!pendingPayment?.payment_url&&
    <p>{reactivation?"A reativação pelo painel está indisponível no momento. Entre em contato com o suporte.":"A solicitação de renovação ainda está em preparação."}</p>}
-  {expiredInvoice&&<p>A cobrança anterior precisa ser conferida antes de gerar outra. Entre em contato com o suporte.</p>}
+
   {paymentUrl&&
-   <p><a href={paymentUrl} target="_blank" rel="noopener noreferrer">Ver cobrança</a></p>}
+   <a className={styles.billingAction} href={paymentUrl} target="_blank" rel="noopener noreferrer">{paymentMethod==="pix"?"Abrir PIX":paymentMethod==="boleto"?"Abrir boleto":"Ver cobrança"}</a>}
  </div>}
  <details className={styles.manageDetails}><summary>Gerenciar assinatura <span aria-hidden="true">⌄</span></summary><div className={styles.renewalPanel}>
- <p style={{margin:"0 0 6px",fontSize:12,color:"#65758a",fontWeight:750}}>{access.cancellationRequested?"Fim do período pago":nextInvoice?"Próxima cobrança":"Próxima renovação prevista"}</p>
- <strong style={{fontSize:21,color:"#102033"}}>{nextDate??"A confirmar"}</strong>
- <p style={{fontSize:12,color:"#748497",margin:"5px 0 0"}}>{nextInvoice?"Cobrança pendente · "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(nextInvoice.amount_cents/100):access.cancellationRequested?"Não serão geradas novas renovações":"Previsão conforme o período pago; cobrança ainda não gerada."}</p>
- {!access.cancellationRequested&&nextInvoice&&paymentUrl&&<p style={{margin:"12px 0 0"}}><a href={paymentUrl} target="_blank" rel="noopener noreferrer" style={{display:"inline-block",background:"#c9a227",color:"#102033",padding:"10px 15px",borderRadius:8,fontWeight:750,textDecoration:"none"}}>Acessar cobrança existente</a></p>}
+ <p style={{margin:"0 0 6px",fontSize:12,color:"#65758a",fontWeight:750}}>{reactivation?"Assinatura vencida em":access.cancellationRequested?"Fim do período pago":nextInvoice?"Próxima cobrança":"Próxima renovação prevista"}</p>
+ <strong style={{fontSize:21,color:"#102033"}}>{managementDate??"A confirmar"}</strong>
+ <p style={{fontSize:12,color:"#748497",margin:"5px 0 0"}}>{nextInvoice&&paymentUrl?"Cobrança disponível · "+new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(nextInvoice.amount_cents/100):nextInvoice?"Solicitação de pagamento registrada.":access.cancellationRequested?"Não serão geradas novas renovações":reactivation?"Nenhuma cobrança de reativação gerada.":"Previsão conforme o período pago; cobrança ainda não gerada."}</p>
  {!reactivation&&!access.cancellationRequested&&!nextInvoice&&renewalStartDate&&<p style={{fontSize:12,color:"#65758a",margin:"12px 0 0"}}>{!renewalRequestEnabled?"A solicitação de renovação ainda está em preparação.":renewalStartIso&&todaySaoPaulo<renewalStartIso?"A renovação poderá ser solicitada a partir de "+renewalStartDate+".":null}</p>}
  {active&&!access.cancellationRequested&&access.paidUntil&&access.subscriptionId&&<div className={styles.cancelArea}><CancelSubscriptionConfirm paidUntil={access.paidUntil} subscriptionId={access.subscriptionId}/></div>}
  </div></details>
