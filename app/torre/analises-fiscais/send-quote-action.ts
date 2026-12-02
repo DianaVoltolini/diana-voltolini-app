@@ -8,6 +8,7 @@ import {requireAdmin} from "@/lib/auth/require-admin";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {moneyBR,quoteUrl,quoteToken,quoteTokenHash} from "@/lib/fiscal/analysis-quote-links";
 import {fiscalProposalExpiresAt} from "@/lib/fiscal/proposal-validity";
+import {buildFiscalProposalPdf} from "@/lib/fiscal/analysis-proposal-pdf";
 
 const validId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const escapeHtml=(s:string)=>s.replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]??ch));
@@ -26,7 +27,7 @@ export async function sendFiscalAnalysisQuote(form:FormData){
  const db=getSupabaseAdmin();
  const [{data:req,error:re},{data:q,error:qe}]=await Promise.all([
   db.from("fiscal_analysis_requests").select("id,protocol,status,customer_name,customer_email").eq("id",requestId).maybeSingle(),
-  db.from("fiscal_analysis_quotes").select("id,request_id,version,status,scope,amount_cents,delivery_business_days,valid_until,email_delivery_state")
+  db.from("fiscal_analysis_quotes").select("id,request_id,version,status,scope,notes,amount_cents,delivery_business_days,valid_until,email_delivery_state")
    .eq("id",quoteId).eq("request_id",requestId).maybeSingle()
  ]);
  if(re||qe||!req||!q)fail(requestId,"nao_encontrado");
@@ -54,8 +55,19 @@ export async function sendFiscalAnalysisQuote(form:FormData){
 
  let success=false,reason="";
  const amount=moneyBR(q.amount_cents);
+ const proposedSentAt=new Date().toISOString();
+ const proposedExpiresAt=fiscalProposalExpiresAt(new Date(proposedSentAt));
+ const checkoutLink="https://dianavoltolini.com.br/checkout/ANALISE-FISCAL-INDIVIDUAL?proposta="+encodeURIComponent(quoteToken(q.id,q.version));
+ let pdfAttachment:Buffer;
+ try{
+  pdfAttachment=Buffer.from(await buildFiscalProposalPdf({protocol:req.protocol||requestId,customerName:req.customer_name,scope:q.scope,notes:q.notes,amountCents:q.amount_cents,deliveryBusinessDays:q.delivery_business_days,version:q.version,issuedAt:proposedSentAt,validUntil:proposedExpiresAt}));
+ }catch(error){
+  console.error("[fiscal-analysis-email] PDF failed",error);
+  await db.from("fiscal_analysis_quotes").update({email_delivery_state:"failed",email_delivery_error:"Falha ao gerar PDF",updated_at:new Date().toISOString()}).eq("id",q.id).eq("email_send_claim",claim).eq("email_delivery_state","sending");
+  fail(requestId,"pdf");
+ }
  const subject="Proposta de Análise Fiscal Individual · "+(req.protocol||"Solicitação");
- const textBody=`Olá, ${req.customer_name}.\n\nSua Proposta está disponível.\n\nServiço: Análise Fiscal Individual\nEscopo: ${q.scope}\nValor: ${amount}\nPrazo: ${q.delivery_business_days} dia(s) útil(eis)\nValidade: 3 dias corridos a partir deste envio\n\nConsulte sua Proposta: ${link}\n\nDiana Voltolini · Inteligência Fiscal`;
+ const textBody=`Olá, ${req.customer_name}.\n\nSua Proposta está disponível.\n\nServiço: Análise Fiscal Individual\nEscopo: ${q.scope}\nValor: ${amount}\nPrazo: ${q.delivery_business_days} dia(s) útil(eis)\nValidade: 3 dias corridos a partir deste envio\n\nAprovar Proposta e contratar: ${checkoutLink}\n\nA Proposta completa segue anexa em PDF.\nConsultar a Proposta: ${link}\n\nDiana Voltolini · Inteligência Fiscal`;
  const html=`<!doctype html><html lang="pt-BR"><body style="background:#f4f6f8;margin:0;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#102033">
  <div style="max-width:640px;background:#fff;border:1px solid #d6e0e8;border-top:5px solid #c9a227;margin:auto;border-radius:9px;overflow:hidden">
  <div style="padding:26px 32px;text-align:center"><img src="https://app.dianavoltolini.com.br/brand/logo-light.png" alt="Diana Voltolini" width="175" style="max-width:80%;height:auto"></div>
@@ -65,8 +77,8 @@ export async function sendFiscalAnalysisQuote(form:FormData){
  <p style="white-space:pre-line;line-height:1.7"><strong>Escopo:</strong> ${escapeHtml(q.scope)}</p>
  <p style="font-size:24px;font-weight:bold;color:#102033">${escapeHtml(amount)}</p>
  <p>Prazo previsto: ${q.delivery_business_days} dia(s) útil(eis).</p>\n <p>Validade da Proposta: 3 dias corridos a partir do envio.</p>
- <p style="text-align:center;margin:28px 0"><a href="${escapeHtml(link)}" style="padding:14px 22px;display:inline-block;background:#c9a227;color:#102033;text-decoration:none;border-radius:7px;font-weight:700">Consultar minha Proposta</a></p>
- <p style="font-size:13px;color:#536372">Esta mensagem não é uma cobrança.</p>
+ <p style="text-align:center;margin:28px 0"><a href="${escapeHtml(checkoutLink)}" style="padding:14px 22px;display:inline-block;background:#c9a227;color:#102033;text-decoration:none;border-radius:7px;font-weight:700">Aprovar Proposta e contratar</a></p>
+ <p style="font-size:13px;color:#536372">A Proposta completa está anexa em PDF. Esta mensagem não é uma cobrança. A contratação depende de sua confirmação no checkout.</p>
  </div>
  <div style="padding:20px;text-align:center;background:#f7f9fb;font-size:12px;border-top:1px solid #d6e0e8">DIANA VOLTOLINI · ESPECIALISTA EM FATURAMENTO E INTELIGÊNCIA FISCAL</div></div></body></html>`;
  let mail:nodemailer.Transporter|undefined;
@@ -82,7 +94,7 @@ export async function sendFiscalAnalysisQuote(form:FormData){
   const fromEmail=process.env.SMTP_FROM_EMAIL||user;
   const result=await mail.sendMail({
    from:{name:(process.env.SMTP_FROM_NAME||"Diana Voltolini").replace(/[\r\n"]/g,""),address:fromEmail},
-   to:email,subject,html,text:textBody
+   to:email,subject,html,text:textBody,attachments:[{filename:"Proposta-Analise-Fiscal-"+(req.protocol||requestId)+".pdf",content:pdfAttachment,contentType:"application/pdf"}]
   });
   const recipientAccepted=result.accepted.some((recipient: string | {address:string})=>{
    const acceptedEmail=typeof recipient==="string"?recipient:recipient.address;
@@ -102,8 +114,8 @@ export async function sendFiscalAnalysisQuote(form:FormData){
    .eq("id",q.id).eq("email_send_claim",claim).eq("email_delivery_state","sending");
   fail(requestId,"smtp");
  }
- const sentAt=new Date().toISOString();
- const expiresAt=fiscalProposalExpiresAt(new Date(sentAt));
+ const sentAt=proposedSentAt;
+ const expiresAt=proposedExpiresAt;
  const {data:sent,error:sentErr}=await db.from("fiscal_analysis_quotes")
   .update({status:"sent",email_delivery_state:"accepted",sent_at:sentAt,email_sent_at:sentAt,
    access_token_hash:hash,valid_until:expiresAt,token_expires_at:expiresAt,updated_at:sentAt})

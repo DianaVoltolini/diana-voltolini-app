@@ -43,6 +43,7 @@ const errors:Record<string,string>={
  envio_em_andamento:"Esta Proposta já está sendo enviada ou já foi enviada.",
  smtp:"Não foi possível enviar o e-mail. Consulte os registros de envio.",
  conferencia_envio:"O servidor aceitou o e-mail, mas houve falha ao registrar o envio. Verifique antes de reenviar.",
+ pdf:"Não foi possível gerar o PDF da Proposta. Nenhum e-mail foi enviado.",
  prazo:"O prazo de validade da Proposta terminou.",
  email:"O e-mail do solicitante precisa ser corrigido.",
  nao_encontrado:"Proposta não encontrada.",
@@ -181,8 +182,8 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
   <section className={css.section}><h2>Versões de Proposta</h2>
    {qs.error?<p className={css.error}>Não foi possível consultar as Propostas.</p>:
    quoteList.length===0?<p className={css.note}>Nenhuma Proposta preparada.</p>:
-   <div className={css.tableScroll}><table className={css.table}><thead><tr><th>Versão</th><th>Valor</th><th>Prazo</th><th>Validade</th><th>Status</th></tr></thead>
-   <tbody>{quoteList.map(q=><tr key={q.id}><td>v{q.version}</td><td>{money(q.amount_cents)}</td><td>{q.delivery_business_days} dias úteis</td><td>{q.status==="draft"?"3 dias após envio":fiscalProposalExpiresLabel(q.valid_until)}</td><td>{q.status==="draft"?"Rascunho":q.status}</td></tr>)}</tbody></table></div>}
+   <div className={css.tableScroll}><table className={css.table}><thead><tr><th>Versão</th><th>Valor</th><th>Prazo</th><th>Validade</th><th>Status</th><th>Documento</th></tr></thead>
+   <tbody>{quoteList.map(q=><tr key={q.id}><td>v{q.version}</td><td>{money(q.amount_cents)}</td><td>{q.delivery_business_days} dias úteis</td><td>{q.status==="draft"?"3 dias após envio":fiscalProposalExpiresLabel(q.valid_until)}</td><td>{q.status==="draft"?"Rascunho":q.status}</td><td><a className={css.link} href={"/torre/analises-fiscais/"+request.id+"/proposta/"+q.id} target="_blank" rel="noopener noreferrer">Visualizar PDF</a></td></tr>)}</tbody></table></div>}
   </section>
   <div className={css.grid}>
    <section className={css.section}><h2>Documentos anexados</h2>
