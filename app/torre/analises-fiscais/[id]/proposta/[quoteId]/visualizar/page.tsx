@@ -5,7 +5,7 @@ import {requireAdmin} from "@/lib/auth/require-admin";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {fiscalProposalExpiresLabel} from "@/lib/fiscal/proposal-validity";
 import {quoteToken,quoteTokenHash} from "@/lib/fiscal/analysis-quote-links";
-import css from "../../../../comercio-v2/commercial.module.css";
+import css from "../../../../../comercio-v2/commercial.module.css";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Visualizar Proposta | Torre",robots:{index:false,follow:false}};
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
