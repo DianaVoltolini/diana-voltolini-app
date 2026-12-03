@@ -24,6 +24,13 @@ const materials=[
   "Checklists operacionais",
 ];
 
+function getMeetingUrl() {
+  const url = URL.parse(process.env.REFORMA_TRIBUTARIA_2027_MEET_URL?.trim() ?? "");
+  return url?.origin === "https://meet.google.com" &&
+    !url.username && !url.password && /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(url.pathname)
+    ? url.href : null;
+}
+
 export default async function EncounterPage({searchParams}:Props){
   const auth=await createClient();
   const {data:verified,error:authError}=await auth.auth.getUser();
@@ -62,6 +69,7 @@ export default async function EncounterPage({searchParams}:Props){
     [order.id,await getStudentMaterialsForOrder(order)] as const
   )));
   const search=await searchParams;
+  const meetingUrl=getMeetingUrl();
 
   return <ProductPage title="Meus Encontros Online" description="Suas inscrições, materiais e orientações, organizados por encontro.">
     <div className={styles.stack}>
@@ -90,8 +98,12 @@ export default async function EncounterPage({searchParams}:Props){
           {isFirstEncounter?"Reforma Tributária na Prática: Compras e Faturamento em 2027":product.name}
         </h2>
         {isFirstEncounter?
-          <p className={styles.lead}><strong>21/01/2027, das 19h30 às 21h</strong>, horário de Brasília, pelo Google Meet.
-          O link de participação será enviado nas orientações próximas ao encontro.</p>:
+          <div>
+            <p className={styles.lead}><strong>21/01/2027, das 19h30 às 21h</strong>, horário de Brasília, pelo Google Meet.</p>
+            {meetingUrl ? <a className={styles.primaryButton} href={meetingUrl} target="_blank" rel="noopener noreferrer">
+              Entrar no encontro ↗
+            </a> : <p className={styles.lead}>O link de participação ainda não está disponível.</p>}
+          </div>:
           <p className={styles.lead}>{product.checkout_description??"Os detalhes e orientações deste encontro serão comunicados pela organização."}</p>}
         <p className={styles.expires}>O acesso aos materiais desta compra termina em{" "}
           <strong>{expiresAt?ebookAccessDateLabel(expiresAt):"data indisponível"}</strong>.
