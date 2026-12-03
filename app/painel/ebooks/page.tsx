@@ -142,7 +142,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
           const isIbsCbs=book.code===EBOOK_PRODUCT_CODE;
           const planned=byProduct.get(book.id)??[];
           const newEbookReady=planned.some(item=>item.category==="ebook"&&item.isReleased);
-          return <section key={book.id} style={{border:"1px solid #e1e7ed",borderTop:"4px solid #c9a227",borderRadius:9,background:"#fff",padding:"32px"}}>
+          return <section key={book.id} id={isIbsCbs ? "ibs-cbs-na-pratica" : undefined} style={{scrollMarginTop:110,border:"1px solid #e1e7ed",borderTop:"4px solid #c9a227",borderRadius:9,background:"#fff",padding:"32px"}}>
             <p style={{color:"#9f7d17",fontSize:12,fontWeight:800,letterSpacing:1.5}}>E-BOOK DIGITAL</p>
             <h2 style={{fontFamily:"Georgia,serif",fontSize:27,margin:"0 0 16px"}}>{isIbsCbs?"IBS e CBS na Prática":book.name}</h2>
             {isIbsCbs&&<p>Guia de 21 páginas sobre IBS, CBS, compras, vendas, créditos e emissão de notas fiscais.</p>}

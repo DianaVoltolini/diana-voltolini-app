@@ -1,52 +1,163 @@
-import type {Metadata} from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
-import {redirect} from "next/navigation";
-import {createClient} from "@/lib/supabase/server";
-import {getSupabaseAdmin} from "@/lib/supabase/admin";
-import {fiscalDate,getFiscalAccess,shiftFiscalDate} from "@/lib/fiscal/subscription-access";
-import {getEbookPurchaseAccess} from "@/lib/ebooks/purchase-access";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { fiscalDate, getFiscalAccess, shiftFiscalDate } from "@/lib/fiscal/subscription-access";
+import { ebookAccessDateLabel } from "@/lib/ebooks/access";
+import { getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
 import styles from "./dashboard.module.css";
 
-export const metadata:Metadata={title:"Minha Área | Diana Voltolini"};
-export const dynamic="force-dynamic";
-type Diagnostic={id:string;code:string;status:string};
-const requiresAction=(status:string)=>["awaiting_questionnaire","awaiting_documents","client_action_required"].includes(status);
-const dateBR=(v:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo"}).format(new Date(v));
-export default async function PainelPage(){
- const auth=await createClient();
- const {data,error}=await auth.auth.getClaims();
- const uid=typeof data?.claims?.sub==="string"?data.claims.sub:null;
- if(error||!uid)redirect("/login");
- const db=getSupabaseAdmin();
- const [{data:profile},{data:diagnosticRows},ebookAccess,access]=await Promise.all([
- db.from("profiles").select("full_name").eq("id",uid).maybeSingle(),
- db.from("diagnostics").select("id,code,status").eq("user_id",uid).order("created_at",{ascending:false}).limit(30),
- getEbookPurchaseAccess(uid),
- getFiscalAccess(uid)
- ]);
- const diagnostics=(diagnosticRows??[]) as Diagnostic[];
- const ebookBought=ebookAccess.hasDirectEbookOrder;
- const encounterBought=ebookAccess.hasEncounterOrder;
- const latest=diagnostics[0],pending=diagnostics.filter(x=>requiresAction(x.status)).length;
- const display=(profile?.full_name?.trim().split(/\s+/)[0]||"Cliente");
- const renewalOpen=access.allowed&&!access.cancellationRequested&&access.paidUntil&&
-  fiscalDate(new Date())>=shiftFiscalDate(fiscalDate(new Date(access.paidUntil)),-10);
- const hasPurchases=diagnostics.length>0||ebookBought||encounterBought||Boolean(access.subscriptionId);
- return <main className={styles.page}><div className={styles.container}>
-  <section className={styles.hero}>
-   <div><p className={styles.heroEyebrow}>BEM-VINDO AO SEU ESPAÇO</p><h1>Olá, {display}.</h1><p>Que bom ter você por aqui! Este é o seu espaço para acompanhar seus diagnósticos, acessar os materiais que adquiriu e consultar as novidades da sua assinatura. Tudo organizado para você continuar de onde parou.</p></div>
-  </section>
-  <section className={styles.section} id="meus-acessos"><div className={styles.sectionTop}><div><p className={styles.kicker}>CONSTRUA SEU CONHECIMENTO</p><h2>Seus produtos e próximos passos</h2><p>Acesse o que você já adquiriu.</p></div></div>
-   {pending>0&&<div className={styles.attention}><div><strong>Você tem {pending} diagnóstico(s) aguardando informações</strong><p>Confira as solicitações para dar continuidade à análise.</p></div><Link href="/painel/diagnosticos">Ver pendências →</Link></div>}
-   <div className={styles.cards}>
-    {latest&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>DX</span><span className={styles.chip}>{latest.status==="completed"?"Concluído":requiresAction(latest.status)?"Precisa de atenção":"Em acompanhamento"}</span></div><h3>Diagnóstico Expresso IBS/CBS</h3><p>{latest.status==="completed"?"Seu resultado está disponível para consulta.":requiresAction(latest.status)?"Confira as informações ou documentos necessários para continuar.":"Acompanhe o andamento, os documentos e as etapas da análise."}</p><div className={styles.cardMeta}>Protocolo {latest.code}</div><Link href={`/painel/diagnosticos/${latest.id}`}>Acompanhar diagnóstico <span>→</span></Link></article>}
-    {encounterBought&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>LIVE</span><span className={styles.chip}>Inscrição confirmada</span></div><h3>Reforma Tributária na Prática</h3><p>Seu encontro online está marcado para 21/01/2027, das 19h30 às 21h, pelo Google Meet.</p><div className={styles.cardMeta}>Orientações de acesso serão informadas separadamente</div><Link href="/painel/encontro-online">Ver encontro e confirmar presença <span>→</span></Link></article>}
-    {ebookBought&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>PDF</span><span className={styles.chip}>{ebookAccess.directEbookActive?"Disponível":"Prazo encerrado"}</span></div><h3>IBS e CBS na Prática</h3><p>{ebookAccess.isActive?"Seu e-book está disponível para consulta e download.":"Seu prazo de acesso ao PDF terminou. A Área do Cliente permanece acessível."}</p><div className={styles.cardMeta}>Material digital · 90 dias após o pagamento</div><Link href="/painel/ebooks">Ver meus e-books <span>→</span></Link></article>}
-    {access.subscriptionId&&<article className={styles.card}><div className={styles.cardTop}><span className={styles.symbol}>FP</span><span className={styles.chip}>{!access.allowed?"Assinatura vencida":access.grace?"Carência":"Assinatura ativa"}</span></div><h3>Fiscal na Prática</h3><p>{!access.allowed?"Sua assinatura venceu. Reative para voltar a acessar os conteúdos.":renewalOpen?"Confira o vencimento e as opções de renovação.":"Leia as atualizações e análises exclusivas da biblioteca."}</p><div className={styles.cardMeta}>{access.paidUntil?"Período pago até "+dateBR(access.paidUntil):"Acesso disponível"}</div><Link href={renewalOpen||!access.allowed?"/painel/assinatura#renovacao":"/painel/assinatura"}>{!access.allowed?"Reativar assinatura":renewalOpen?"Quero renovar":"Acessar assinatura"} <span>→</span></Link></article>}
-    {!hasPurchases&&<div className={styles.empty}><h3>Seu portal está pronto</h3><p>Comece explorando os materiais fiscais gratuitos ou conheça os produtos e serviços disponíveis.</p><Link href="/painel/assinatura">Explorar biblioteca fiscal →</Link></div>}
-   </div>
-  </section>
-  {!access.allowed&&<section className={styles.section}><div className={styles.sectionTop}><div><p className={styles.kicker}>EXPLORE OUTRAS SOLUÇÕES</p><h2>O próximo passo para sua rotina fiscal</h2><p>Conheça outras soluções para complementar seu conhecimento.</p></div></div><div className={styles.discoveryGrid}><div className={styles.discoveryCard}><span className={styles.symbol}>DV</span><h3>Conhecimento no seu ritmo</h3><p>Explore materiais e serviços que podem complementar seus estudos e suas atividades fiscais.</p><Link href="/painel/outros-produtos">Ver outros produtos →</Link></div>{!access.allowed&&<div className={styles.discoveryCard}><span className={styles.symbol}>BLOG</span><h3>Blog Fiscal</h3><p>Publicações gratuitas sobre notas fiscais, Reforma Tributária e faturamento.</p><a href="https://dianavoltolini.com.br/blog" target="_blank" rel="noopener noreferrer">Acessar Blog Fiscal ↗</a></div>}</div></section>}
+export const metadata: Metadata = { title: "Minha Área | Diana Voltolini" };
+export const dynamic = "force-dynamic";
 
- </div></main>;
+type PurchaseCard = {
+  title: string;
+  status: string;
+  tone?: "attention" | "neutral";
+  detail?: string;
+  date?: string;
+  href: string;
+  action: string;
+};
+
+export default async function PainelPage() {
+  const auth = await createClient();
+  const { data, error } = await auth.auth.getClaims();
+  const uid = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
+  if (error || !uid) redirect("/login");
+
+  const db = getSupabaseAdmin();
+  const [{ data: profile }, { data: diagnostics }, { data: analyses }, ebook, fiscal] = await Promise.all([
+    db.from("profiles").select("full_name").eq("id", uid).maybeSingle(),
+    db.from("diagnostics").select("id,code,status").eq("user_id", uid).order("created_at", { ascending: false }).limit(30),
+    db.from("fiscal_analysis_requests").select("id,protocol,status").eq("user_id", uid)
+      .not("paid_at", "is", null).order("created_at", { ascending: false }).limit(30),
+    getEbookPurchaseAccess(uid),
+    getFiscalAccess(uid),
+  ]);
+
+  const name = profile?.full_name?.trim().split(/\s+/)[0] || "Cliente";
+  const pendingDiagnostics = diagnostics?.filter(item =>
+    ["awaiting_questionnaire", "awaiting_documents", "client_action_required"].includes(item.status)
+  ) ?? [];
+  const pendingAnalyses = analyses?.filter(item => item.status === "awaiting_client") ?? [];
+  const diagnostic = pendingDiagnostics[0] ?? diagnostics?.[0];
+  const analysis = pendingAnalyses[0] ?? analyses?.[0];
+  const paidUntil = fiscal.paidUntil ? fiscalDate(new Date(fiscal.paidUntil)) : null;
+  const today = fiscalDate(new Date());
+  const renewalOpen = fiscal.allowed && !fiscal.cancellationRequested && paidUntil !== null &&
+    today >= shiftFiscalDate(paidUntil, -10) && today <= shiftFiscalDate(paidUntil, -3);
+
+  const cards: PurchaseCard[] = [];
+
+  if (fiscal.subscriptionId && fiscal.allowed) {
+    cards.push({
+      title: "Fiscal na Prática",
+      status: fiscal.grace ? "Em carência" : fiscal.cancellationRequested ? "Renovação desativada" : "Assinatura ativa",
+      tone: fiscal.grace || renewalOpen ? "attention" : fiscal.cancellationRequested ? "neutral" : undefined,
+      date: paidUntil ? "Período pago até " + paidUntil.split("-").reverse().join("/") : undefined,
+      href: "/painel/assinatura",
+      action: "Acessar Fiscal na Prática",
+    });
+  }
+
+  if (diagnostic) {
+    cards.push({
+      title: "Diagnóstico Expresso IBS/CBS",
+      status: pendingDiagnostics.length ? "Aguardando sua ação" : diagnostic.status === "completed" ? "Concluído" : "Em acompanhamento",
+      tone: pendingDiagnostics.length ? "attention" : undefined,
+      date: "Protocolo " + diagnostic.code,
+      href: "/painel/diagnosticos/" + diagnostic.id + (diagnostic.status === "completed" ? "/resultado" : ""),
+      action: diagnostic.status === "completed" ? "Ver resultado" : "Acompanhar diagnóstico",
+    });
+  }
+
+  if (analysis) {
+    cards.push({
+      title: "Análise Fiscal Individual",
+      status: pendingAnalyses.length ? "Aguardando suas informações" : analysis.status === "completed" ? "Concluída" :
+        analysis.status === "cancelled" ? "Cancelada" : analysis.status === "in_progress" ? "Em análise" : "Pagamento confirmado",
+      tone: pendingAnalyses.length ? "attention" : analysis.status === "cancelled" ? "neutral" : undefined,
+      date: analysis.protocol ?? undefined,
+      href: "/painel/analises-fiscais/" + analysis.id,
+      action: analysis.status === "completed" ? "Ver resposta da análise" : "Abrir atendimento",
+    });
+  }
+
+  if (ebook.hasEncounterOrder) {
+    cards.push({
+      title: "Reforma Tributária na Prática",
+      status: "Inscrição confirmada",
+      detail: "Encontro ao vivo pelo Google Meet",
+      date: "21/01/2027 · 19h30 às 21h (horário de Brasília)",
+      href: "/painel/encontro-online",
+      action: "Ver detalhes do encontro",
+    });
+  }
+
+  if (ebook.hasDirectEbookOrder) {
+    cards.push({
+      title: "IBS e CBS na Prática",
+      status: ebook.directEbookActive ? "Disponível" : "Prazo encerrado",
+      tone: ebook.directEbookActive ? undefined : "neutral",
+      date: ebook.directEbookExpiresAt ? (ebook.directEbookActive ? "Acesso até " : "Acesso encerrado em ") +
+        ebookAccessDateLabel(ebook.directEbookExpiresAt) : undefined,
+      href: "/painel/ebooks#ibs-cbs-na-pratica",
+      action: ebook.directEbookActive ? "Abrir e-book" : "Ver detalhes do e-book",
+    });
+  }
+
+  if (fiscal.subscriptionId && !fiscal.allowed) {
+    cards.push({
+      title: "Fiscal na Prática",
+      status: fiscal.cancellationRequested ? "Assinatura encerrada" : "Assinatura vencida",
+      tone: fiscal.cancellationRequested ? "neutral" : "attention",
+      detail: fiscal.cancellationRequested ? undefined : "Reative para voltar a acessar os conteúdos.",
+      date: paidUntil ? "Período pago até " + paidUntil.split("-").reverse().join("/") : undefined,
+      href: "/painel/assinatura#renovacao",
+      action: fiscal.cancellationRequested ? "Ver assinatura" : "Reativar assinatura",
+    });
+  }
+
+  return <main className={styles.page}>
+    <div className={styles.container}>
+      <header className={styles.welcome}><h1>Olá, {name}.</h1></header>
+      <section className={styles.section} id="meus-acessos" aria-labelledby="minhas-compras">
+        <div className={styles.sectionTop}><h2 id="minhas-compras">Minhas compras</h2></div>
+        {pendingDiagnostics.length > 0 && diagnostic && <div className={styles.attention}>
+          <strong>Diagnóstico aguardando sua ação</strong>
+          <Link href={"/painel/diagnosticos/" + diagnostic.id}>Ver próximos passos →</Link>
+        </div>}
+        {pendingAnalyses.length > 0 && analysis && <div className={styles.attention}>
+          <strong>Análise Fiscal Individual aguardando suas informações</strong>
+          <Link href={"/painel/analises-fiscais/" + analysis.id}>Responder no atendimento →</Link>
+        </div>}
+        {renewalOpen && <div className={styles.attention}>
+          <strong>Fiscal na Prática próximo do vencimento</strong>
+          <Link href="/painel/assinatura#renovacao">Ver opções de renovação →</Link>
+        </div>}
+        <div className={styles.cards}>
+          {cards.map(card => <article key={card.title} className={styles.card}>
+            <div className={styles.cardTop}>
+              <span className={card.tone ? styles[card.tone + "Chip"] : styles.chip}>{card.status}</span>
+            </div>
+            <h3>{card.title}</h3>
+            {card.detail && <p>{card.detail}</p>}
+            <div className={styles.cardMeta}>{card.date}</div>
+            <Link href={card.href}>{card.action} <span aria-hidden="true">→</span></Link>
+          </article>)}
+          {!cards.length && <div className={styles.empty}>
+            <h3>Você ainda não tem compras disponíveis</h3>
+            <p>Se você acabou de comprar, acompanhe a confirmação do pagamento.</p>
+            <Link href="/painel/minhas-compras">Acompanhar minhas compras →</Link>
+          </div>}
+        </div>
+      </section>
+      {!fiscal.allowed && <footer className={styles.resources}>
+        <Link href="/painel/outros-produtos">Conhecer outros produtos</Link>
+        <a href="https://dianavoltolini.com.br/blog" target="_blank" rel="noopener noreferrer">Acessar o Blog Fiscal ↗</a>
+      </footer>}
+    </div>
+  </main>;
 }
