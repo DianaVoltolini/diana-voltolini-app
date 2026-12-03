@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { getFiscalAccess } from "@/lib/fiscal/subscription-access";
 import CancelSubscriptionConfirm from "./cancel-confirmation";
 import RenewalRequest from "./renewal-request";
+import FiscalPaymentCheck from "./fiscal-payment-check";
 import ProductPage from "../product-page";
 import ProductOffer from "../product-offer";
 import FiscalLibrary from "./fiscal-library";
@@ -22,9 +23,9 @@ async function verifyFiscalPayment(formData: FormData) {
  const userId=identity.user?.id;
  if(error||!userId)redirect("/login?retorno=%2Fpainel%2Fassinatura");
  if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId))
-  redirect(destination+"?consulta=erro#cobrancas");
+  return "erro";
  const access=await getFiscalAccess(userId);
- if(!access.subscriptionId)redirect(destination+"?consulta=erro#cobrancas");
+ if(!access.subscriptionId)return "erro";
  const db=getSupabaseAdmin();
  const [{data:invoice},{data:order},{data:session}]=await Promise.all([
   db.from("fiscal_subscription_invoices").select("id").eq("order_id",orderId).eq("subscription_id",access.subscriptionId).maybeSingle(),
@@ -32,7 +33,7 @@ async function verifyFiscalPayment(formData: FormData) {
   client.auth.getSession(),
  ]);
  const jwt=session.session?.access_token;
- if(!invoice||!order||!jwt)redirect(destination+"?consulta=erro#cobrancas");
+ if(!invoice||!order||!jwt)return "erro";
 
  let result="erro";
  try {
@@ -56,7 +57,8 @@ async function verifyFiscalPayment(formData: FormData) {
  }catch{
   // A consulta pode ser retomada sem criar outra cobrança.
  }
- redirect(destination+"?consulta="+result+"#cobrancas");
+ if(result==="ativo")redirect(destination+"?consulta=ativo#cobrancas");
+ return result;
 }
 
 export default async function SubscriptionPage({searchParams}:{searchParams:Promise<{entrega?:string;consulta?:string}>}){
@@ -79,7 +81,7 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  const active=access.allowed;
  const {entrega,consulta}=await searchParams;
  const selected=entrega??"todos";
- const feedback=consulta==="ativo"&&active&&!access.grace?"Ativo. Pagamento confirmado.":consulta==="pendente"?"Pagamento ainda não confirmado pela instituição bancária. Aguarde até o próximo dia útil.":consulta==="conferencia"?"Pagamento confirmado. O acesso ainda está em conferência.":consulta==="aguarde"?"Aguarde um instante antes de consultar novamente.":consulta?"Não foi possível verificar o pagamento agora.":null;
+ const confirmedFeedback=consulta==="ativo"&&active&&!access.grace;
  const {data:nextInvoices}=access.subscriptionId?await db.from("fiscal_subscription_invoices")
   .select("id,due_date,status,amount_cents,order_id")
   .eq("subscription_id",access.subscriptionId).eq("status","pending")
@@ -175,7 +177,7 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  </div>}
  {access.subscriptionId&&<section id="cobrancas" className={styles.subscriptionCard} aria-labelledby="cobrancas-titulo">
   <h2 id="cobrancas-titulo" className={styles.statusTitle}>Histórico de cobranças</h2>
-  {feedback&&<p role="status">{feedback}</p>}
+  {confirmedFeedback&&<p role="status">Ativo. Pagamento confirmado.</p>}
   {historyError||ownedOrdersError||historyPaymentsError?<p>Não foi possível carregar o histórico agora.</p>:billingHistory.length===0?<p>Nenhuma cobrança emitida nesta assinatura.</p>:<div className={styles.billingHistory}>
    {billingHistory.map(payment=>{
     const open=["pending","processing","partially_paid"].includes(payment.status);
@@ -186,10 +188,7 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
     return <div key={payment.id} className={styles.billingHistoryRow}>
      <div><strong>{method} · {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(payment.amount_cents/100)}</strong>
      <p>{payment.due_date?"Vencimento em "+formatDate(payment.due_date)+" · ":""}{status}</p></div>
-     {open&&<form action={verifyFiscalPayment}>
-      <input type="hidden" name="orderId" value={payment.order_id}/>
-      <button type="submit" className={styles.billingAction}>Já paguei</button>
-     </form>}
+     {open&&<FiscalPaymentCheck orderId={payment.order_id} verifyPaymentAction={verifyFiscalPayment}/>}
      {documentUrl&&open&&<a className={styles.billingAction} href={documentUrl} target="_blank" rel="noopener noreferrer">Ver cobrança</a>}
     </div>;
    })}
