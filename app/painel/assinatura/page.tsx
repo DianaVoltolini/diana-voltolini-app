@@ -66,6 +66,27 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  const expiredInvoice=reactivation&&!!nextInvoice?.due_date&&nextInvoice.due_date<todaySaoPaulo;
  const paymentUrl=!expiredInvoice&&pendingPayment?.payment_url?.startsWith("https://")
   ?pendingPayment.payment_url:null;
+ // O histórico consulta apenas mensalidades da assinatura e pedidos desta conta.
+ const {data:historyInvoices,error:historyError}=access.subscriptionId
+  ?await db.from("fiscal_subscription_invoices").select("id,order_id,due_date,amount_cents")
+    .eq("subscription_id",access.subscriptionId).not("order_id","is",null)
+    .order("due_date",{ascending:false}).limit(30)
+  :{data:null,error:null};
+ const historyOrderIds=(historyInvoices??[]).map(invoice=>invoice.order_id);
+ const {data:ownedOrders,error:ownedOrdersError}=historyOrderIds.length
+  ?await db.from("orders").select("id").eq("user_id",uid).in("id",historyOrderIds)
+  :{data:null,error:null};
+ const ownedOrderIds=(ownedOrders??[]).map(order=>order.id);
+ const {data:historyPayments,error:historyPaymentsError}=ownedOrderIds.length
+  ?await db.from("payments").select("order_id,status,payment_method,payment_url,due_date,amount_cents")
+    .in("order_id",ownedOrderIds).eq("provider","bling").not("provider_payment_id","is",null)
+    .order("created_at",{ascending:true})
+  :{data:null,error:null};
+ const paymentsByOrder=new Map((historyPayments??[]).map(payment=>[payment.order_id,payment]));
+ const billingHistory=(historyInvoices??[]).flatMap(invoice=>{
+  const payment=paymentsByOrder.get(invoice.order_id);
+  return payment?[{...payment,id:invoice.id,due_date:payment.due_date??invoice.due_date}]:[];
+ });
  const orderState=typeof pendingOrder?.metadata?.checkout_state==="string"?pendingOrder.metadata.checkout_state:null;
  const paymentMethod=pendingOrder?.metadata?.payment_method;
  const hasBlingOrder=Boolean(pendingOrder?.provider_order_id);
@@ -82,7 +103,7 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  <p style={{margin:"8px 0 0",fontSize:13,color:"#65758a"}}>{reactivation?"Reative sua assinatura para voltar a acessar os conteúdos.":access.cancellationRequested&&access.paidUntil?"Acesso disponível até "+formatDate(access.paidUntil):access.grace?"Regularize o pagamento para manter o acesso após a carência.":access.paidUntil?"Acesso disponível até "+formatDate(access.paidUntil):"Consulte suas entregas."}</p>
  </div>
  {(showRenewalNotice||reactivation)&&<div id="renovacao" className={styles.billingNotice}>
-  <p>{paymentUrl?<>Sua cobrança está disponível. {nextDate&&<>Vencimento em <strong>{nextDate}</strong>.</>}</>:expiredInvoice?"A solicitação anterior precisa de conferência.":nextInvoice?hasBlingOrder?"Seu pedido está em processamento.":"Solicitação registrada. A cobrança ainda não foi emitida.":reactivation?"Escolha a forma de pagamento para reativar.":access.grace?"Sua assinatura está na carência":`Sua assinatura vence em ${access.paidUntil?formatDate(access.paidUntil):nextDate}.`}</p>
+  <p>{paymentUrl?<>Sua cobrança está disponível. {nextDate&&<>Vencimento em <strong>{nextDate}</strong>.</>}</>:expiredInvoice&&pendingPayment?.payment_url?<>O vencimento da cobrança passou. <Link href="#cobrancas">Ver histórico</Link>.</>:expiredInvoice?"A solicitação anterior precisa de conferência.":nextInvoice?hasBlingOrder?"Seu pedido está em processamento.":"Solicitação registrada. A cobrança ainda não foi emitida.":reactivation?"Escolha a forma de pagamento para reativar.":access.grace?"Sua assinatura está na carência":`Sua assinatura vence em ${access.paidUntil?formatDate(access.paidUntil):nextDate}.`}</p>
   {showRenewalNotice&&!nextInvoice&&reminderDate&&todaySaoPaulo>=reminderDate&&
    <p>Renove para continuar acessando os conteúdos.</p>}
   {canRequest&&<RenewalRequest existingInvoiceId={nextInvoice?.id??null}
@@ -104,6 +125,23 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  </div></details>
  </div>
  </div>}
+ {access.subscriptionId&&<section id="cobrancas" className={styles.subscriptionCard} aria-labelledby="cobrancas-titulo">
+  <h2 id="cobrancas-titulo" className={styles.statusTitle}>Histórico de cobranças</h2>
+  {historyError||ownedOrdersError||historyPaymentsError?<p>Não foi possível carregar o histórico agora.</p>:billingHistory.length===0?<p>Nenhuma cobrança emitida nesta assinatura.</p>:<div className={styles.billingHistory}>
+   {billingHistory.map(payment=>{
+    const open=["pending","processing","partially_paid"].includes(payment.status);
+    const pastDue=Boolean(payment.due_date&&payment.due_date<todaySaoPaulo);
+    const status=payment.status==="paid"?"Paga":["canceled","cancelled"].includes(payment.status)?"Cancelada":payment.status==="expired"||(open&&pastDue)?"Vencida":open?"Pendente":payment.status==="refunded"?"Reembolsada":"Em conferência";
+    const method=payment.payment_method==="pix"?"PIX":payment.payment_method==="boleto"?"Boleto":"Cobrança";
+    const documentUrl=payment.payment_url?.startsWith("https://")?payment.payment_url:null;
+    return <div key={payment.id} className={styles.billingHistoryRow}>
+     <div><strong>{method} · {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(payment.amount_cents/100)}</strong>
+     <p>{payment.due_date?"Vencimento em "+formatDate(payment.due_date)+" · ":""}{status}</p></div>
+     {documentUrl&&open&&<a className={styles.billingAction} href={documentUrl} target="_blank" rel="noopener noreferrer">Ver cobrança</a>}
+    </div>;
+   })}
+  </div>}
+ </section>}
  {active&&<article className={libraryStyles.feature}>
   <div><h2>Central de Rejeições</h2><p>Pesquise uma rejeição da NF-e pelo código ou pela mensagem do ERP.</p></div>
   <Link className={libraryStyles.featureLink} href="/painel/assinatura/central-de-rejeicoes">Consultar rejeições →</Link>

@@ -31,3 +31,15 @@
 }
 .billingNotice > .billingAction { margin-top: 6px; }
 .billingAction:disabled { opacity: .6; cursor: default; }
+
+.billingHistory { display: grid; }
+.billingHistoryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid #e1e7ee;
+}
+.billingHistoryRow p { margin: 4px 0 0; color: #65758a; font-size: 13px; }
