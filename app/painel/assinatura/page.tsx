@@ -13,7 +13,53 @@ import styles from "./subscription-layout.module.css";
 import libraryStyles from "./library.module.css";
 export const metadata:Metadata={title:"Fiscal na Prática | Minha assinatura",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
-export default async function SubscriptionPage({searchParams}:{searchParams:Promise<{entrega?:string}>}){
+async function verifyFiscalPayment(formData: FormData) {
+ "use server";
+ const orderId=String(formData.get("orderId")??"");
+ const destination="/painel/assinatura";
+ const client=await createClient();
+ const {data:identity,error}=await client.auth.getUser();
+ const userId=identity.user?.id;
+ if(error||!userId)redirect("/login?retorno=%2Fpainel%2Fassinatura");
+ if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(orderId))
+  redirect(destination+"?consulta=erro#cobrancas");
+ const access=await getFiscalAccess(userId);
+ if(!access.subscriptionId)redirect(destination+"?consulta=erro#cobrancas");
+ const db=getSupabaseAdmin();
+ const [{data:invoice},{data:order},{data:session}]=await Promise.all([
+  db.from("fiscal_subscription_invoices").select("id").eq("order_id",orderId).eq("subscription_id",access.subscriptionId).maybeSingle(),
+  db.from("orders").select("id").eq("id",orderId).eq("user_id",userId).maybeSingle(),
+  client.auth.getSession(),
+ ]);
+ const jwt=session.session?.access_token;
+ if(!invoice||!order||!jwt)redirect(destination+"?consulta=erro#cobrancas");
+
+ let result="erro";
+ try {
+  const response=await fetch("https://dianavoltolini.com.br/api/cron/payments/sync",{
+   method:"PUT", cache:"no-store", signal:AbortSignal.timeout(25_000),
+   headers:{Authorization:"Bearer "+jwt,"Content-Type":"application/json"},
+   body:JSON.stringify({orderId}),
+  });
+  const payload=await response.json() as {status?:string};
+  if(response.ok&&payload.status==="paid"){
+   const [updated,{data:confirmedInvoice}]=await Promise.all([
+    getFiscalAccess(userId),
+    db.from("fiscal_subscription_invoices").select("status").eq("id",invoice.id).maybeSingle(),
+   ]);
+   result=confirmedInvoice?.status==="paid"&&updated.allowed&&!updated.grace?"ativo":"conferencia";
+  }else if(response.ok&&payload.status==="pending"){
+   result="pendente";
+  }else if(response.status===429){
+   result="aguarde";
+  }
+ }catch{
+  // A consulta pode ser retomada sem criar outra cobrança.
+ }
+ redirect(destination+"?consulta="+result+"#cobrancas");
+}
+
+export default async function SubscriptionPage({searchParams}:{searchParams:Promise<{entrega?:string;consulta?:string}>}){
  const client=await createClient();
  const {data,error}=await client.auth.getClaims();
  const uid=typeof data?.claims?.sub==="string"?data.claims.sub:null;
@@ -31,7 +77,9 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
     .format(planProduct.price_cents/100)+"/mês"
   : "Consulte o valor no checkout";
  const active=access.allowed;
- const selected=(await searchParams).entrega??"todos";
+ const {entrega,consulta}=await searchParams;
+ const selected=entrega??"todos";
+ const feedback=consulta==="ativo"&&active&&!access.grace?"Ativo. Pagamento confirmado.":consulta==="pendente"?"Pagamento ainda não confirmado pela instituição bancária. Aguarde até o próximo dia útil.":consulta==="conferencia"?"Pagamento confirmado. O acesso ainda está em conferência.":consulta==="aguarde"?"Aguarde um instante antes de consultar novamente.":consulta?"Não foi possível verificar o pagamento agora.":null;
  const {data:nextInvoices}=access.subscriptionId?await db.from("fiscal_subscription_invoices")
   .select("id,due_date,status,amount_cents,order_id")
   .eq("subscription_id",access.subscriptionId).eq("status","pending")
@@ -127,6 +175,7 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  </div>}
  {access.subscriptionId&&<section id="cobrancas" className={styles.subscriptionCard} aria-labelledby="cobrancas-titulo">
   <h2 id="cobrancas-titulo" className={styles.statusTitle}>Histórico de cobranças</h2>
+  {feedback&&<p role="status">{feedback}</p>}
   {historyError||ownedOrdersError||historyPaymentsError?<p>Não foi possível carregar o histórico agora.</p>:billingHistory.length===0?<p>Nenhuma cobrança emitida nesta assinatura.</p>:<div className={styles.billingHistory}>
    {billingHistory.map(payment=>{
     const open=["pending","processing","partially_paid"].includes(payment.status);
@@ -137,6 +186,10 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
     return <div key={payment.id} className={styles.billingHistoryRow}>
      <div><strong>{method} · {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(payment.amount_cents/100)}</strong>
      <p>{payment.due_date?"Vencimento em "+formatDate(payment.due_date)+" · ":""}{status}</p></div>
+     {open&&<form action={verifyFiscalPayment}>
+      <input type="hidden" name="orderId" value={payment.order_id}/>
+      <button type="submit" className={styles.billingAction}>Já paguei</button>
+     </form>}
      {documentUrl&&open&&<a className={styles.billingAction} href={documentUrl} target="_blank" rel="noopener noreferrer">Ver cobrança</a>}
     </div>;
    })}
