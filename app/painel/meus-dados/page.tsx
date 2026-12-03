@@ -1,4 +1,5 @@
 import type {Metadata} from "next";
+import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
@@ -28,7 +29,7 @@ export default async function MyDataPage(){
  const [access,{data:subscriptions},{data:diagnostics}]=await Promise.all([
  getFiscalAccess(uid),db.from("fiscal_subscriptions").select("status,paid_until,renewal_enabled,cancellation_requested_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(1),db.from("diagnostics").select("status").eq("user_id",uid).order("created_at",{ascending:false}).limit(1)]);
  const subscription=subscriptions?.[0];
- const subscriptionStatus=access.allowed?(access.cancellationRequested?"Assinatura cancelada":"Assinatura ativa"):subscription?.status==="canceled"||subscription?.renewal_enabled===false||Boolean(subscription?.cancellation_requested_at)?"Assinatura cancelada":"Assinatura pendente";
+ const subscriptionStatus=access.allowed?(access.cancellationRequested?"Assinatura cancelada":"Assinatura ativa"):subscription?.status==="canceled"||subscription?.renewal_enabled===false||Boolean(subscription?.cancellation_requested_at)?"Assinatura cancelada":access.subscriptionId?"Assinatura vencida":"Assinatura pendente";
  const diagnosticStatus=diagnostics?.[0]?.status==="completed"||diagnostics?.[0]?.status==="concluded"||diagnostics?.[0]?.status==="delivered"?"Concluído":"Em andamento";
  const meta=order?.metadata&&typeof order.metadata==="object"&&!Array.isArray(order.metadata)?order.metadata as Record<string,unknown>:{};
  const address=meta.address&&typeof meta.address==="object"&&!Array.isArray(meta.address)?meta.address as Address:{};
@@ -46,7 +47,7 @@ export default async function MyDataPage(){
   <section className={styles.panel}>
     <div className={styles.sectionHeader}><div><span>HISTÓRICO</span><h2>Minhas compras</h2></div><small>{purchased.length} {purchased.length===1?"produto adquirido":"produtos adquiridos"}</small></div>
     {purchased.length?<div className={styles.tableWrap}><table className={styles.table}><thead><tr><th>Produto / serviço</th><th>Compra</th><th>Valor</th><th>Status</th></tr></thead><tbody>
-    {purchased.map(o=>{const status=purchaseStatus(o.product_id);return <tr key={o.id}><td><strong>{names.get(o.product_id)??"Produto contratado"}</strong></td><td>{date(o.created_at)}</td><td>{money(o.amount_cents)}</td><td><span className={status==="Assinatura pendente"||status==="Em andamento"?styles.statusPending:status==="Assinatura cancelada"?styles.statusCanceled:styles.statusActive}>{status}</span></td></tr>})}
+    {purchased.map(o=>{const status=purchaseStatus(o.product_id);return <tr key={o.id}><td><strong>{names.get(o.product_id)??"Produto contratado"}</strong></td><td>{date(o.created_at)}</td><td>{money(o.amount_cents)}</td><td><span className={status==="Assinatura pendente"||status==="Assinatura vencida"||status==="Em andamento"?styles.statusPending:status==="Assinatura cancelada"?styles.statusCanceled:styles.statusActive}>{status}</span>{codes.get(o.product_id)==="ASSINATURA-FISCAL-001"&&access.subscriptionId&&<>{" "}<Link href="/painel/assinatura#cobrancas">Ver cobranças</Link></>}</td></tr>})}
     </tbody></table></div>:<p className={styles.empty}>Nenhuma compra confirmada vinculada à sua conta.</p>}
   </section>
  </div></ProductPage>;
