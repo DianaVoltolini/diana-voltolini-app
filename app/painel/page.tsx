@@ -42,28 +42,29 @@ async function getPurchasedEbookCards(userId: string): Promise<PurchaseCard[]> {
     if (!latestOrders.has(order.product_id)) latestOrders.set(order.product_id, order);
   }
   const productsById = new Map(products.map(product => [product.id, product]));
-  return Promise.all(Array.from(latestOrders.values(), async order => {
+  const cards = await Promise.all(Array.from(latestOrders.values(), async (order): Promise<PurchaseCard | null> => {
     const product = productsById.get(order.product_id)!;
     const expiresAt = ebookAccessUntil([order]);
-    const active = ebookAccessActive(expiresAt);
+    if (!expiresAt || !ebookAccessActive(expiresAt)) return null;
     const isIbsCbs = product.code === EBOOK_PRODUCT_CODE;
-    const materials = active ? await getStudentMaterialsForOrder(order) : [];
+    const materials = await getStudentMaterialsForOrder(order);
     const ebook = materials.find(material => material.category === "ebook" && material.isReleased);
     const downloadHref = ebook
       ? `/api/commerce-v2/materials/${ebook.id}/download?pedido=${order.id}`
-      : active && isIbsCbs && product.active ? "/api/ebooks/ibs-cbs-na-pratica/download" : null;
+      : isIbsCbs && product.active ? "/api/ebooks/ibs-cbs-na-pratica/download" : null;
 
     return {
       id: product.id,
       title: isIbsCbs ? "IBS e CBS na Prática" : product.name,
-      status: downloadHref ? "Disponível" : active ? "Aguardando liberação" : "Prazo encerrado",
+      status: downloadHref ? "Disponível" : "Aguardando liberação",
       tone: downloadHref ? undefined : "neutral",
-      date: expiresAt ? (active ? "Acesso até " : "Acesso encerrado em ") + ebookAccessDateLabel(expiresAt) : undefined,
+      date: "Acesso até " + ebookAccessDateLabel(expiresAt),
       href: downloadHref ?? `/painel/ebooks#${isIbsCbs ? "ibs-cbs-na-pratica" : "ebook-" + product.id}`,
       action: downloadHref ? "Baixar e-book" : "Ver detalhes do e-book",
       download: Boolean(downloadHref),
     };
   }));
+  return cards.filter(card => card !== null);
 }
 
 export default async function PainelPage() {
