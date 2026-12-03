@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { fiscalDate, getFiscalAccess, shiftFiscalDate } from "@/lib/fiscal/subscription-access";
-import { ebookAccessDateLabel } from "@/lib/ebooks/access";
-import { getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
+import { ebookAccessActive, ebookAccessDateLabel, ebookAccessUntil } from "@/lib/ebooks/access";
+import { EBOOK_PRODUCT_CODE, getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
+import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 import styles from "./dashboard.module.css";
 
 export const metadata: Metadata = { title: "Minha Área | Diana Voltolini" };
@@ -19,7 +20,51 @@ type PurchaseCard = {
   date?: string;
   href: string;
   action: string;
+  download?: boolean;
+  id?: string;
 };
+
+async function getPurchasedEbookCards(userId: string): Promise<PurchaseCard[]> {
+  const db = getSupabaseAdmin();
+  const { data: products, error: productsError } = await db.from("products")
+    .select("id,code,name,active").like("code", "EBOOK-%");
+  if (productsError) throw productsError;
+  if (!products?.length) return [];
+
+  const { data: orders, error: ordersError } = await db.from("orders")
+    .select("id,product_id,paid_at,created_at").eq("user_id", userId)
+    .in("product_id", products.map(product => product.id)).eq("status", "paid")
+    .not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(200);
+  if (ordersError) throw ordersError;
+
+  const latestOrders = new Map<string, NonNullable<typeof orders>[number]>();
+  for (const order of orders ?? []) {
+    if (!latestOrders.has(order.product_id)) latestOrders.set(order.product_id, order);
+  }
+  const productsById = new Map(products.map(product => [product.id, product]));
+  return Promise.all(Array.from(latestOrders.values(), async order => {
+    const product = productsById.get(order.product_id)!;
+    const expiresAt = ebookAccessUntil([order]);
+    const active = ebookAccessActive(expiresAt);
+    const isIbsCbs = product.code === EBOOK_PRODUCT_CODE;
+    const materials = active ? await getStudentMaterialsForOrder(order) : [];
+    const ebook = materials.find(material => material.category === "ebook" && material.isReleased);
+    const downloadHref = ebook
+      ? `/api/commerce-v2/materials/${ebook.id}/download?pedido=${order.id}`
+      : active && isIbsCbs && product.active ? "/api/ebooks/ibs-cbs-na-pratica/download" : null;
+
+    return {
+      id: product.id,
+      title: isIbsCbs ? "IBS e CBS na Prática" : product.name,
+      status: downloadHref ? "Disponível" : active ? "Aguardando liberação" : "Prazo encerrado",
+      tone: downloadHref ? undefined : "neutral",
+      date: expiresAt ? (active ? "Acesso até " : "Acesso encerrado em ") + ebookAccessDateLabel(expiresAt) : undefined,
+      href: downloadHref ?? `/painel/ebooks#${isIbsCbs ? "ibs-cbs-na-pratica" : "ebook-" + product.id}`,
+      action: downloadHref ? "Baixar e-book" : "Ver detalhes do e-book",
+      download: Boolean(downloadHref),
+    };
+  }));
+}
 
 export default async function PainelPage() {
   const auth = await createClient();
@@ -37,6 +82,8 @@ export default async function PainelPage() {
     getFiscalAccess(uid),
   ]);
 
+  // A verificação da compra existente vincula pedidos recém-pagos antes desta consulta.
+  const ebookCards = await getPurchasedEbookCards(uid);
   const name = profile?.full_name?.trim().split(/\s+/)[0] || "Cliente";
   const pendingDiagnostics = diagnostics?.filter(item =>
     ["awaiting_questionnaire", "awaiting_documents", "client_action_required"].includes(item.status)
@@ -96,17 +143,7 @@ export default async function PainelPage() {
     });
   }
 
-  if (ebook.hasDirectEbookOrder) {
-    cards.push({
-      title: "IBS e CBS na Prática",
-      status: ebook.directEbookActive ? "Disponível" : "Prazo encerrado",
-      tone: ebook.directEbookActive ? undefined : "neutral",
-      date: ebook.directEbookExpiresAt ? (ebook.directEbookActive ? "Acesso até " : "Acesso encerrado em ") +
-        ebookAccessDateLabel(ebook.directEbookExpiresAt) : undefined,
-      href: "/painel/ebooks#ibs-cbs-na-pratica",
-      action: ebook.directEbookActive ? "Abrir e-book" : "Ver detalhes do e-book",
-    });
-  }
+  cards.push(...ebookCards);
 
   if (fiscal.subscriptionId && !fiscal.allowed) {
     cards.push({
@@ -138,14 +175,16 @@ export default async function PainelPage() {
           <Link href="/painel/assinatura#renovacao">Ver opções de renovação →</Link>
         </div>}
         <div className={styles.cards}>
-          {cards.map(card => <article key={card.title} className={styles.card}>
+          {cards.map(card => <article key={card.id ?? card.title} className={styles.card}>
             <div className={styles.cardTop}>
               <span className={card.tone ? styles[card.tone + "Chip"] : styles.chip}>{card.status}</span>
             </div>
             <h3>{card.title}</h3>
             {card.detail && <p>{card.detail}</p>}
             <div className={styles.cardMeta}>{card.date}</div>
-            <Link href={card.href}>{card.action} <span aria-hidden="true">→</span></Link>
+            {card.download
+              ? <a href={card.href}>{card.action} <span aria-hidden="true">↓</span></a>
+              : <Link href={card.href}>{card.action} <span aria-hidden="true">→</span></Link>}
           </article>)}
           {!cards.length && <div className={styles.empty}>
             <h3>Você ainda não tem compras disponíveis</h3>
