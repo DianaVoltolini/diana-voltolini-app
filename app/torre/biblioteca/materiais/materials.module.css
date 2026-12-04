@@ -1,0 +1,106 @@
+/* app/torre/biblioteca/materiais/materials.module.css */
+.page{padding:36px clamp(18px,3.3vw,52px) 72px;max-width:1480px;margin:auto;color:#102033}
+.header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:26px}
+.eyebrow{font-size:12px;letter-spacing:.11em;font-weight:800;color:#997100;margin:0 0 12px}
+.header h1{font-size:clamp(34px,3.4vw,47px);letter-spacing:-.045em;line-height:1.1;color:#102033;margin:0 0 14px}
+.header p{margin:0;color:#607184;font-size:14px;line-height:1.55}
+.button{display:inline-flex;align-items:center;justify-content:center;background:#c9a227;border:1px solid #c9a227;border-radius:7px;padding:12px 18px;text-decoration:none;color:#102033;font-size:14px;font-weight:800;white-space:nowrap}
+.button:hover{background:#d8b840}
+.section{background:#fff;border:1px solid #d6e0e8;border-radius:12px;padding:30px;margin-bottom:22px}
+.section h2{font-size:24px;font-weight:800;letter-spacing:-.02em;margin:0 0 20px}
+.filterPanel{display:grid;grid-template-columns:minmax(210px,2fr) minmax(175px,1.3fr) minmax(140px,1fr) minmax(135px,.85fr) auto;gap:12px;align-items:end;margin-top:21px}
+.description{max-width:250px;white-space:pre-line;overflow-wrap:anywhere}
+.actionText{color:#173c71;font-weight:700;text-decoration:none;white-space:nowrap}
+.actionText:hover{text-decoration:underline}
+.archive,.restore{cursor:pointer;background:transparent;border:0;font:inherit;font-size:12px;font-weight:750;white-space:nowrap}
+.archive{color:#b42318}.restore{color:#177245}
+.message{padding:12px 16px;margin:0 0 16px;background:#effaf3;border:1px solid #bfe4cb;border-radius:8px;color:#166534}
+.error{padding:12px 16px;margin:0 0 16px;background:#fff4f2;border:1px solid #ecc1bc;border-radius:8px;color:#a52a21}
+.editor{max-width:1200px;width:100%}
+.editorForm{background:#fff;border:1px solid #d6e0e8;border-radius:12px;padding:28px;display:grid;gap:18px}
+.editorForm label{display:grid;gap:7px;font-size:13px;font-weight:800}
+.editorForm input,.editorForm select,.editorForm textarea{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#102033;font:inherit;font-weight:400}
+.editorForm textarea{resize:vertical}
+.formButtons{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.formButtons button{cursor:pointer;border:0;background:#173c71;color:white;padding:12px 20px;border-radius:8px;font-weight:800}
+.formButtons a{color:#173c71;text-decoration:none;font-weight:750}
+.note{font-size:13px;color:#607184;font-weight:400;line-height:1.55}
+@media(max-width:1150px){.filterPanel{grid-template-columns:repeat(2,minmax(0,1fr))}.filterPanel label:first-child{grid-column:1/-1}}
+@media(max-width:600px){.filterPanel{grid-template-columns:1fr}.filterPanel label:first-child{grid-column:auto}.section,.editorForm{padding:18px}.page{padding:20px 14px 50px}}
+
+/* Padrão único de ações: bordas, tamanho e símbolos na área comercial. */
+.actions{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.iconButton,.dangerIcon{width:42px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #d6dfe8;border-radius:8px;background:#fff;color:#253649;text-decoration:none;cursor:pointer}
+.iconButton:hover{background:#f5f8fb}
+.dangerIcon{border-color:#e6c4c4;background:#fff7f7;color:#a42323}
+.dangerIcon:hover{background:#ffeded}
+.iconButton:focus-visible,.dangerIcon:focus-visible{outline:2px solid #173c71;outline-offset:2px}
+
+.section,.editorForm{border-top:4px solid #c9a227}
+
+/* Formulário de materiais, com distribuição lateral mais eficiente */
+.editorForm{max-width:1160px}
+.editorRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.editorRow > label{min-width:0}
+.editorForm input[type="file"]{max-width:100%}
+@media(max-width:760px){.editorRow{grid-template-columns:1fr;gap:15px}}
+
+/* Biblioteca: um cartão por material, exibindo claramente todos os produtos. */
+.filterField{display:grid;gap:7px;font-size:13px;font-weight:700;min-width:0}
+.filterField input,.filterField select{box-sizing:border-box;width:100%;min-width:0;background:white;color:#102033;border:1px solid #cbd5e1;border-radius:7px;padding:11px;font:inherit;font-weight:400}
+.filterButton{min-height:42px;background:white;color:#102033;border:1px solid #cbd5e1;border-radius:7px;padding:9px 12px;cursor:pointer;font-weight:700}
+.resultsCount{color:#536372;font-size:13px;margin:16px 0}
+.materialCards{display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+.materialCard{min-width:0;display:flex;flex-direction:column;justify-content:space-between;border:1px solid #d6e0e8;border-top:4px solid #c9a227;border-radius:10px;padding:20px;background:white;gap:18px}
+.materialCardTop{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.materialCardTop>div:first-child{flex:1 1 250px;min-width:0}
+.materialCard h3{font-size:18px;color:#102033;margin:4px 0 10px;overflow-wrap:anywhere}
+.materialCategory{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#997100;margin:0}
+.materialCard .note{margin:6px 0;overflow-wrap:anywhere}
+.materialCardFooter{border-top:1px solid #e0e7ef;padding-top:16px;display:grid;gap:14px}
+.materialCardFooter strong{font-size:13px}
+.productList{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:7px}
+.productList li{background:#f5f8fb;border:1px solid #e1e8ee;border-radius:7px;padding:9px 12px;display:grid;gap:3px;font-size:13px;overflow-wrap:anywhere}
+.productList small{color:#607184}
+.availability{margin:0;color:#40566a;font-size:13px}
+.editorRow{grid-template-columns:minmax(0,3fr) minmax(175px,1fr)}
+.choiceList{border:1px solid #dfe6ee;border-radius:9px;padding:18px;display:grid;gap:12px;min-width:0}
+.choiceList legend{font-weight:750;padding:0 6px}
+.choiceRow{display:flex!important;flex-direction:row!important;align-items:flex-start!important;justify-content:flex-start!important;text-align:left;gap:12px!important;font-size:14px!important;font-weight:500!important}
+.choiceRow input[type=checkbox]{width:18px!important;min-width:18px;height:18px;margin:1px 0 0!important;flex:0 0 18px}
+.choiceRow span{flex:1;min-width:0}
+@media(max-width:900px){.materialCards{grid-template-columns:1fr}}
+@media(max-width:760px){.editorRow{grid-template-columns:1fr}}
+
+/* Cadastro compacto de tipos administráveis na Torre. */
+.typeList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.typeItem{border:1px solid #d6e0e8;border-radius:9px;background:#f8fafc;padding:15px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.typeItem>div{min-width:0}.typeItem strong{display:block;color:#102033}.typeItem small{display:block;color:#607184;margin-top:4px;overflow-wrap:anywhere}
+@media(max-width:760px){.typeList{grid-template-columns:1fr}}
+
+/* Tipos de material: apenas um campo e lista compacta. */
+.typeSimpleForm{display:flex;gap:12px;align-items:end;flex-wrap:wrap;max-width:700px}
+.typeSimpleForm label{display:grid;gap:7px;flex:1 1 320px;font-size:14px;font-weight:700}
+.typeSimpleForm input{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:12px;background:#fff;color:#102033;font:inherit;font-weight:400}
+.typeSimpleForm button{border:0;background:#173c71;color:#fff;border-radius:8px;padding:13px 22px;font-weight:800;cursor:pointer}
+.typeSimpleForm>a{padding:12px;color:#173c71;text-decoration:none;font-weight:700}
+.typeList{grid-template-columns:1fr;gap:7px;max-width:700px}
+.typeItem{background:#fff;padding:10px 14px}
+.typeItem strong{font-size:14px}
+
+/* Cadastro: tipo, classificação e atalhos compactos na mesma linha. */
+.editorRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(155px,.65fr);gap:14px;align-items:end}
+.editorAux{display:flex;flex-direction:column;gap:7px;align-self:end;font-size:12px}
+.editorAux span{font-size:12px;color:#64748b;font-weight:700}
+.editorAux a{color:#173c71;text-decoration:none;font-size:12px;font-weight:700;white-space:nowrap}
+.editorAux a:hover{text-decoration:underline}
+.filterPanel{grid-template-columns:minmax(170px,1.5fr) repeat(4,minmax(130px,1fr)) auto}
+@media(max-width:1150px){.filterPanel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.editorRow{grid-template-columns:1fr}.editorAux{flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px}}
+@media(max-width:600px){.filterPanel{grid-template-columns:1fr}}
+
+.editorRow{grid-template-columns:minmax(0,1.6fr) minmax(155px,1fr) minmax(155px,1fr)}
+.editorShortcuts{display:flex;justify-content:flex-end;gap:18px;flex-wrap:wrap;margin-top:-10px}
+.editorShortcuts a{font-size:12px;color:#173c71;font-weight:700;text-decoration:none}
+.editorShortcuts a:hover{text-decoration:underline}
+@media(max-width:760px){.editorRow{grid-template-columns:1fr}.editorShortcuts{margin-top:0;justify-content:flex-start}}

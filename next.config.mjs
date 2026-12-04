@@ -1,6 +1,15 @@
 const nextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: "/torre/comercio-v2/materiais/:path*",
+        destination: "/torre/biblioteca/materiais/:path*",
+        permanent: false,
+      },
+    ];
+  },
   // A landing permite PDF de 10 MB e capa de 5 MB no mesmo envio.
   experimental: {
     serverActions: {

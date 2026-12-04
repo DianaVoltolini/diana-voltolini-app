@@ -4,12 +4,12 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const sql=read("supabase/migrations/20261113_commerce_v2_material_product_eligibility.sql");
-const editor=read("app/torre/comercio-v2/materiais/novo/page.tsx");
-const save=read("app/torre/comercio-v2/materiais/salvar/route.ts");
-const materialList=read("app/torre/comercio-v2/materiais/materials-table.tsx");
+const editor=read("app/torre/biblioteca/materiais/novo/page.tsx");
+const save=read("app/torre/biblioteca/materiais/salvar/route.ts");
+const materialList=read("app/torre/biblioteca/materiais/materials-table.tsx");
 const productDelivery=read("app/torre/comercio-v2/produtos/materiais/page.tsx");
 const action=read("app/torre/comercio-v2/produtos/materiais/actions.ts");
-const importer=read("app/torre/comercio-v2/materiais/importar/processar/route.ts");
+const importer=read("app/torre/biblioteca/materiais/importar/processar/route.ts");
 test("um material pode pertencer a vários produtos sem duplicar arquivo",()=>{
  assert.match(sql,/PRIMARY KEY \(material_id,product_id\)/);
  assert.match(sql,/INSERT INTO public.commerce_v2_material_product_eligibility/);

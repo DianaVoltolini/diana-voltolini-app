@@ -3,10 +3,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const editor=read("app/torre/comercio-v2/materiais/novo/page.tsx");
-const save=read("app/torre/comercio-v2/materiais/salvar/route.ts");
-const list=read("app/torre/comercio-v2/materiais/materials-table.tsx");
-const main=read("app/torre/comercio-v2/materiais/page.tsx");
+const editor=read("app/torre/biblioteca/materiais/novo/page.tsx");
+const save=read("app/torre/biblioteca/materiais/salvar/route.ts");
+const list=read("app/torre/biblioteca/materiais/materials-table.tsx");
+const main=read("app/torre/biblioteca/materiais/page.tsx");
 const sql=read("supabase/migrations/20261118_commerce_v2_material_subjects_independent_library.sql");
 const sidebar=read("app/torre/sidebar.tsx");
 test("cadastro separa tipo, classificação, título e arquivo obrigatório",()=>{
@@ -27,11 +27,13 @@ test("materiais sem cursos e sem anexo novo são tratados corretamente",()=>{
  assert.match(sql,/alter column product_id drop not null/);
  assert.match(sql,/subject_code text not null default 'geral'/);
 });
-test("categoria permite filtro no acervo; menu lateral Biblioteca removido",()=>{
+test("categoria permite filtro no acervo e Biblioteca reúne três atalhos",()=>{
  assert.match(list,/Todas as categorias/);
  assert.match(list,/item\.subject_code !== subject/);
  assert.match(main,/subjects=\{subjects\}/);
- assert.doesNotMatch(sidebar,/item\("\/torre\/comercio-v2\/materiais","Biblioteca de Materiais"\)/);
+ assert.match(sidebar,/Meus Materiais/);
+ assert.match(sidebar,/Meus Produtos/);
+ assert.match(sidebar,/Minhas Landpages/);
  assert.match(sql,/enable row level security/i);
  assert.match(sql,/revoke all .*anon,authenticated/i);
 });

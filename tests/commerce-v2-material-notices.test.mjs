@@ -34,7 +34,7 @@ test("marcar como lido exige identidade e valida novamente aviso disponível",()
 });
 
 test("só upload substituto atualiza file_updated_at",()=>{
-  const save=read("app/torre/comercio-v2/materiais/salvar/route.ts");
+  const save=read("app/torre/biblioteca/materiais/salvar/route.ts");
   assert.match(save,/\.\.\.\(id \? \{file_updated_at:new Date\(\)\.toISOString\(\)\} : \{\}\)/);
   assert.match(save,/if \(file\) \{/);
   assert.match(notices,/item\.file_updated_at\?Date\.parse\(item\.file_updated_at\):NaN/);

@@ -145,7 +145,7 @@ export default async function DeliveryMaterials({searchParams}:{searchParams:Pro
           <p className={css.note}>Para data programada, será utilizada a data civil em Brasília, a partir de 00h. A entrega sempre depende de pedido pago e de prazo de acesso válido.</p>
           <div><button type="submit" disabled={!eligible.length}>Salvar material para entrega</button></div>
         </form>
-        {!eligible.length&&<p className={css.note}>Não há materiais elegíveis para este produto. <Link href="/torre/comercio-v2/materiais">Acesse a Biblioteca</Link>, marque “Disponível para aluno” e selecione este produto.</p>}
+        {!eligible.length&&<p className={css.note}>Não há materiais elegíveis para este produto. <Link href="/torre/biblioteca/materiais">Acesse a Biblioteca</Link>, marque “Disponível para aluno” e selecione este produto.</p>}
       </section>
     </>}
   </main>;
