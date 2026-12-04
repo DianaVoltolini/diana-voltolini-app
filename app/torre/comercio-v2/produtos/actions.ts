@@ -89,13 +89,15 @@ export async function saveCommerceV2Product(form: FormData) {
       destination(error?.code === "23505" ? "duplicado" : "salvar", id);
     }
   } else {
-    const { error } = await db.from("commerce_v2_products").insert({
+    const { data: created, error } = await db.from("commerce_v2_products").insert({
       ...common, code, status: "draft", created_by: userId,
-    });
-    if (error) {
-      console.error("Commerce V2 insert:", error.code);
-      destination(error.code === "23505" ? "duplicado" : "salvar", id);
+    }).select("id").single();
+    if (error || !created) {
+      console.error("Commerce V2 insert:", error?.code);
+      destination(error?.code === "23505" ? "duplicado" : "salvar", id);
     }
+    revalidatePath(route);
+    redirect(route + "/novo?editar=" + created.id + "&novo=1#materiais");
   }
   revalidatePath(route);
   if (id) revalidatePath(route + "/novo");
@@ -168,4 +170,42 @@ export async function saveEncounterAccessLink(form: FormData) {
   revalidatePath(route);
   revalidatePath("/painel/encontro-online");
   redirect(route + "?linkSalvo=1#links-encontros");
+}
+
+export async function saveProductMaterial(form: FormData) {
+  await requireAdmin();
+  const productId = read(form, "product_id", 36);
+  const materialId = read(form, "material_id", 36);
+  const operation = read(form, "operation", 6);
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  if (!uuid.test(productId)) redirect(route + "?erro=indisponivel");
+
+  const editor = route + "/novo?editar=" + productId;
+  if (!uuid.test(materialId) || !["add", "remove"].includes(operation)) {
+    redirect(editor + "&materiais=erro#materiais");
+  }
+
+  const db = getSupabaseAdmin();
+  if (operation === "add") {
+    const { data: material, error: lookupError } = await db.from("commerce_v2_materials")
+      .select("id").eq("id", materialId).eq("is_archived", false).maybeSingle();
+    if (lookupError || !material) redirect(editor + "&materiais=erro#materiais");
+  }
+
+  const { error } = operation === "add"
+    ? await db.from("commerce_v2_material_product_eligibility").upsert(
+        { product_id: productId, material_id: materialId },
+        { onConflict: "material_id,product_id", ignoreDuplicates: true }
+      )
+    : await db.rpc("commerce_v2_remove_product_material", {
+        p_product_id: productId,
+        p_material_id: materialId,
+      });
+  if (error) redirect(editor + "&materiais=erro#materiais");
+
+  revalidatePath(route);
+  revalidatePath(route + "/materiais");
+  revalidatePath("/torre/biblioteca/materiais");
+  revalidatePath("/torre/biblioteca/materiais/novo");
+  redirect(editor + "&materiais=salvo#materiais");
 }
