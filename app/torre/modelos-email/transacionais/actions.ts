@@ -10,14 +10,20 @@ const IDS=[
  "eb0c0000-0000-4000-8000-000000000002",
  "eb0c0000-0000-4000-8000-000000000011",
  "eb0c0000-0000-4000-8000-000000000012",
+ "eb0c0000-0000-4000-8000-000000000021",
+ "eb0c0000-0000-4000-8000-000000000022",
+ "eb0c0000-0000-4000-8000-000000000031",
+ "eb0c0000-0000-4000-8000-000000000032",
+ "eb0c0000-0000-4000-8000-000000000041",
+ "eb0c0000-0000-4000-8000-000000000042",
 ];
 const back="/torre/modelos-email";
 const clean=(form:FormData,key:string,max:number)=>String(form.get(key)??"").trim().slice(0,max);
 function allowed(id:string){return IDS.includes(id);}
 export async function saveTransactionalEmail(form:FormData){
  await requireAdmin();
- const id=clean(form,"id",50),subject=clean(form,"subject",180),body=clean(form,"body",14000);
- if(!id||!subject||!body)redirect(back+"?erro=campos");
+ const id=clean(form,"id",50),subject=clean(form,"subject",180),body=clean(form,"body",14000),ctaLabel=clean(form,"cta_label",80);
+ if(!id||!subject||!body||!ctaLabel)redirect(back+"?erro=campos");
  const db=getSupabaseAdmin();
  const {data:current,error:lookupError}=await db.from("marketing_email_templates")
   .select("event_key").eq("id",id).eq("kind","transactional").maybeSingle();
@@ -25,7 +31,7 @@ export async function saveTransactionalEmail(form:FormData){
  const renewalNotice=current.event_key==="fiscal_renewal_notice_10d"||current.event_key==="fiscal_renewal_reminder_3d";
  if(!allowed(id)&&!renewalNotice)redirect(back+"?erro=campos");
  const {data,error}=await db.from("marketing_email_templates")
- .update({subject,body,updated_at:new Date().toISOString(),...(renewalNotice?{active:form.get("active")==="yes"}:{})})
+ .update({subject,body,cta_label:ctaLabel,updated_at:new Date().toISOString(),...(renewalNotice?{active:form.get("active")==="yes"}:{})})
  .eq("id",id).eq("kind","transactional").select("id").maybeSingle();
  if(error||!data)redirect(back+"?erro=salvar");
  revalidatePath(back);
@@ -55,11 +61,11 @@ export async function sendTransactionalTest(form:FormData){
  const from=process.env.SMTP_FROM_EMAIL||user;
  const display=(process.env.SMTP_FROM_NAME||"Diana Voltolini").replace(/["\\r\\n]/g,"");
  const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c));
- const isCharge=data.event_key==="ebook_charge_generated"||data.event_key==="default_charge_generated";
+ const isCharge=data.event_key.endsWith("_charge_generated");
  // A prévia é visual e isolada: botão demonstrativo sem link para cobrança real.
  const renewalNotice=data.event_key==="fiscal_renewal_notice_10d"||data.event_key==="fiscal_renewal_reminder_3d";
  if(!allowed(id)&&!renewalNotice)redirect(back+"?erro=teste");
- const buttonLabel=renewalNotice?(data.cta_label||"Renovar assinatura"):isCharge?"Ver cobrança":"Acessar minha compra";
+ const buttonLabel=data.cta_label||(renewalNotice?"Renovar assinatura":isCharge?"Ver cobrança":"Acessar minha compra");
  const logoUrl="https://app.dianavoltolini.com.br/brand/logo-light.png";
  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"></head>
  <body style="margin:0;padding:20px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#405266">
