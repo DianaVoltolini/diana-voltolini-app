@@ -17,9 +17,15 @@ function allowed(id:string){return IDS.includes(id);}
 export async function saveTransactionalEmail(form:FormData){
  await requireAdmin();
  const id=clean(form,"id",50),subject=clean(form,"subject",180),body=clean(form,"body",14000);
- if(!allowed(id)||!subject||!body)redirect(back+"?erro=campos");
- const {data,error}=await getSupabaseAdmin().from("marketing_email_templates")
- .update({subject,body,updated_at:new Date().toISOString()})
+ if(!id||!subject||!body)redirect(back+"?erro=campos");
+ const db=getSupabaseAdmin();
+ const {data:current,error:lookupError}=await db.from("marketing_email_templates")
+  .select("event_key").eq("id",id).eq("kind","transactional").maybeSingle();
+ if(lookupError||!current)redirect(back+"?erro=salvar");
+ const renewalNotice=current.event_key==="fiscal_renewal_notice_10d"||current.event_key==="fiscal_renewal_reminder_3d";
+ if(!allowed(id)&&!renewalNotice)redirect(back+"?erro=campos");
+ const {data,error}=await db.from("marketing_email_templates")
+ .update({subject,body,updated_at:new Date().toISOString(),...(renewalNotice?{active:form.get("active")==="yes"}:{})})
  .eq("id",id).eq("kind","transactional").select("id").maybeSingle();
  if(error||!data)redirect(back+"?erro=salvar");
  revalidatePath(back);
@@ -29,15 +35,15 @@ export async function sendTransactionalTest(form:FormData){
  await requireAdmin();
  const id=clean(form,"id",50);
  const to=clean(form,"test_email",254);
- if(!allowed(id)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)||form.get("confirm")!=="yes")
+ if(!id||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)||form.get("confirm")!=="yes")
   redirect(back+"?erro=teste");
  const {data,error}=await getSupabaseAdmin().from("marketing_email_templates")
- .select("subject,body,event_key").eq("id",id).eq("kind","transactional").maybeSingle();
+ .select("subject,body,event_key,cta_label").eq("id",id).eq("kind","transactional").maybeSingle();
  if(error||!data)redirect(back+"?erro=teste");
  const variables:Record<string,string>={
   "{{nome}}":"Cliente Teste","{{valor}}":"R$ 29,90","{{forma_pagamento}}":"PIX",
   "{{situacao_encontro}}":"Sua inscrição no encontro está confirmada.",
-  "{{produto}}":"Produto de Teste",
+  "{{produto}}":"Produto de Teste","{{vencimento}}":"04/01/2027",
  };
  const render=(value:string)=>Object.entries(variables).reduce((s,[k,v])=>s.replaceAll(k,v),value);
  const subject="[TESTE] "+render(data.subject);
@@ -51,7 +57,9 @@ export async function sendTransactionalTest(form:FormData){
  const escape=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c));
  const isCharge=data.event_key==="ebook_charge_generated"||data.event_key==="default_charge_generated";
  // A prévia é visual e isolada: botão demonstrativo sem link para cobrança real.
- const buttonLabel=isCharge?"Ver cobrança":"Acessar minha compra";
+ const renewalNotice=data.event_key==="fiscal_renewal_notice_10d"||data.event_key==="fiscal_renewal_reminder_3d";
+ if(!allowed(id)&&!renewalNotice)redirect(back+"?erro=teste");
+ const buttonLabel=renewalNotice?(data.cta_label||"Renovar assinatura"):isCharge?"Ver cobrança":"Acessar minha compra";
  const logoUrl="https://app.dianavoltolini.com.br/brand/logo-light.png";
  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"></head>
  <body style="margin:0;padding:20px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#405266">
