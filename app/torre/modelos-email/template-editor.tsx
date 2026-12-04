@@ -5,7 +5,7 @@ import {useRouter} from "next/navigation";
 import {saveEmailTemplate,type EmailTemplateSaveState} from "./actions";
 import {saveTransactionalEmail} from "./transacionais/actions";
 import css from "./template-editor.module.css";
-type Template={audience_kind?:string|null;id:string;name:string;subject:string;body:string;kind:string;active:boolean;description:string|null;interest:string|null;landing_id:string|null;cta_label:string|null;cta_url:string|null;auto_enabled?:boolean;auto_include_existing?:boolean};
+type Template={event_key?:string|null;audience_kind?:string|null;id:string;name:string;subject:string;body:string;kind:string;active:boolean;description:string|null;interest:string|null;landing_id:string|null;cta_label:string|null;cta_url:string|null;auto_enabled?:boolean;auto_include_existing?:boolean};
 type Landing={id:string;campaign_name:string|null;title:string;slug:string;status:string;button_text:string|null};
 const landingFullName=(landing:Landing)=>[landing.campaign_name?.trim(),landing.title?.trim()].filter(Boolean).join(" ").trim()||"Landing sem título";
 type CatalogCta={id:string;name:string;button_label:string;url:string;active:boolean};
@@ -21,6 +21,7 @@ const starter="Olá, {{nome}}!\n\nQue bom ter você por aqui!\n\nMeu objetivo é
 const buttonPattern=/\[BOTAO:\s*([^\]\n|]+?)\s*\|\s*(https:\/\/[^\]\s]+)\]/g;
 export default function TemplateEditor({selected,interests,landings,ctas,defaultAudience="leads",defaultLandingId=""}:{selected:Template|null;interests:string[];landings:Landing[];ctas:CatalogCta[];defaultAudience?:string;defaultLandingId?:string}){
  const transactional=selected?.kind==="transactional";
+ const renewalNotice=selected?.event_key==="fiscal_renewal_notice_10d"||selected?.event_key==="fiscal_renewal_reminder_3d";
  const setupLanding=!selected?landings.find(l=>l.id===defaultLandingId):undefined;
  const setupMode=Boolean(setupLanding);
  const router=useRouter();
@@ -79,7 +80,7 @@ export default function TemplateEditor({selected,interests,landings,ctas,default
    <label>Descrição<textarea name="description" maxLength={500} rows={2} value={description} onChange={e=>setDescription(e.target.value)} readOnly={transactional} placeholder="Finalidade desta campanha"/></label>
    {transactional?
     <div className={css.transactionalConfig}>
-     <div className={css.sectionIntro}><span>02 · CONFIGURAÇÃO DO ENVIO</span><h2>Automático — evento de compra</h2><p>Este modelo é enviado somente pelo evento correspondente: cobrança gerada ou pagamento confirmado. Não utiliza listas de leads nem campanhas manuais.</p></div>
+     <div className={css.sectionIntro}><span>02 · CONFIGURAÇÃO DO ENVIO</span><h2>{renewalNotice?"Automático — vencimento da assinatura":"Automático — evento de compra"}</h2><p>{renewalNotice?"O envio é feito na data definida para este aviso, enquanto a renovação estiver pendente.":"O envio é feito quando a cobrança é gerada ou o pagamento é confirmado."}</p></div>
      <p style={{fontSize:13,color:"#607184"}}>A edição do texto não dispara e-mails e não modifica o checkout ou os pagamentos.</p>
     </div>:
     <>
@@ -154,7 +155,8 @@ export default function TemplateEditor({selected,interests,landings,ctas,default
      </label>
     </div>
    </div>}
-   {transactional?<p style={{fontSize:13,color:"#607184"}}>O link de cobrança e o link de acesso são incluídos pelo sistema conforme o produto. Variáveis disponíveis: {"{{produto}}"}, {"{{nome}}"}, {"{{valor}}"}, {"{{forma_pagamento}}"} e {"{{situacao_encontro}}"}.</p>:<label className={css.checkbox}><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> Modelo disponível para seleção</label>}
+   {renewalNotice?<><p style={{fontSize:13,color:"#607184"}}>O botão abre a assinatura na Área do Cliente. Use {"{{nome}}"} e {"{{vencimento}}"} no texto.</p>
+    <label className={css.checkbox}><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> Ativar aviso automático</label></>:transactional?<p style={{fontSize:13,color:"#607184"}}>O link de cobrança e o link de acesso são incluídos pelo sistema conforme o produto. Variáveis disponíveis: {"{{produto}}"}, {"{{nome}}"}, {"{{valor}}"}, {"{{forma_pagamento}}"} e {"{{situacao_encontro}}"}.</p>:<label className={css.checkbox}><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> Modelo disponível para seleção</label>}
    {!transactional&&saveState.status!=="idle"&&<p role={saveState.status==="error"?"alert":"status"} aria-live="polite" style={{border:"1px solid "+(saveState.status==="error"?"#e7b6b6":"#b4d7c3"),background:saveState.status==="error"?"#fff7f7":"#f1faf4",color:saveState.status==="error"?"#9f2424":"#17613a",borderRadius:8,padding:"12px 14px",lineHeight:1.5}}>{saveState.message}</p>}
    <div className={css.buttons}><button type="submit" disabled={savePending}>{savePending?"Salvando...":"Salvar modelo"}</button>{(landing&&source==="landing")&&<Link href={"/torre/landings/editor?id="+encodeURIComponent(landing)} className={css.backButton}>Voltar à landing para publicar</Link>}<Link href="/torre/modelos-email" className={css.backButton}>Voltar</Link></div>
   </section>
@@ -165,7 +167,7 @@ export default function TemplateEditor({selected,interests,landings,ctas,default
     <div className={css.mailBody}>
      <h2>{(subject||"Assunto do e-mail").replaceAll("{{nome}}","Diana")}</h2>
      <div className={css.message}>{(body||"Sua mensagem aparecerá aqui.").replaceAll("{{nome}}","Cliente Teste").replaceAll("{{produto}}","Produto de Teste").replaceAll("{{valor}}","R$ 29,90").replaceAll("{{forma_pagamento}}","PIX").replaceAll("{{situacao_encontro}}","Sua inscrição no encontro está confirmada.")}</div>
-     {transactional?<div className={css.ctaCenter}><span className={css.mailButton}>{selected?.id==="eb0c0000-0000-4000-8000-000000000001"||selected?.id==="eb0c0000-0000-4000-8000-000000000011"?"Ver cobrança":"Acessar minha compra"}</span></div>:cta.trim()&&<div className={css.ctaCenter}><a href={url} target="_blank" rel="noopener noreferrer" className={css.mailButton}>{cta}</a></div>}
+     {transactional?<div className={css.ctaCenter}><span className={css.mailButton}>{renewalNotice?(selected?.cta_label||"Renovar assinatura"):selected?.id==="eb0c0000-0000-4000-8000-000000000001"||selected?.id==="eb0c0000-0000-4000-8000-000000000011"?"Ver cobrança":"Acessar minha compra"}</span></div>:cta.trim()&&<div className={css.ctaCenter}><a href={url} target="_blank" rel="noopener noreferrer" className={css.mailButton}>{cta}</a></div>}
     </div>
     <footer><strong>Diana Voltolini</strong><p>Especialista em Faturamento e Inteligência Fiscal</p><p>{transactional?"Esta é uma comunicação referente à sua compra.":audience==="buyers"?"Você recebe esta campanha porque autorizou comunicações comerciais. Se não desejar receber novas campanhas, poderá cancelar sua inscrição.":(source==="landing"&&sendType==="automatic" ? "Este e-mail confirma a solicitação do material gratuito. O acesso será enviado após o cadastro." : "Você está recebendo este e-mail por ter autorizado nossas comunicações. Se não desejar continuar recebendo a Newsletter Fiscal, poderá cancelar sua inscrição pelo link de descadastro.")}</p>{!transactional&&<span>{audience==="buyers"?"O link individual de descadastro será incluído na campanha enviada ao cliente.":(source==="landing"&&sendType==="automatic" ? "Material gratuito solicitado — comunicação de entrega, sem descadastro de newsletter." : "Cancelar inscrição — o link individual será incluído no e-mail enviado ao assinante.")}</span>}</footer>
    </div>
