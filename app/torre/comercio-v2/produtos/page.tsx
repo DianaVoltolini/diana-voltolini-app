@@ -3,15 +3,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { saveEncounterAccessLink } from "./actions";
 import css from "../commercial.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Produtos | Área Comercial" };
-type Query = { salvo?: string; erro?: string; excluido?: string };
+type Query = { salvo?: string; erro?: string; excluido?: string; linkSalvo?: string };
 type Product = { id:string; code:string; name:string; product_type:string; created_at:string };
 type Assignment = { product_id:string; material_id:string; release_mode:string; release_date:string|null };
 type Material = { id:string; title:string; available_to_student:boolean };
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
 const errors:Record<string,string> = {
+  link_encontro:"Informe um link válido do Google Meet ou Google Agenda.",
+  salvar_link_encontro:"Não foi possível salvar o link do encontro.",
   validacao:"Confira os campos obrigatórios.", url:"Informe uma URL HTTPS válida.",
   duplicado:"Este código já está cadastrado.",codigo:"O código não pode ser alterado.",
   salvar:"Não foi possível salvar.", indisponivel:"Produto não encontrado.",
@@ -24,13 +27,16 @@ const errors:Record<string,string> = {
 export default async function ProductsV2({ searchParams }:{ searchParams:Promise<Query> }){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
-  const [p,a,m,e]=await Promise.all([
+  const [p,a,m,e,encounters,links]=await Promise.all([
     db.from("commerce_v2_products").select("id,code,name,product_type,created_at").order("created_at",{ascending:false}).limit(500),
     db.from("commerce_v2_product_materials").select("product_id,material_id,release_mode,release_date").limit(5000),
     db.from("commerce_v2_materials").select("id,title,available_to_student").eq("is_archived",false).limit(5000),
     db.from("commerce_v2_material_product_eligibility").select("product_id,material_id").limit(5000),
+    db.from("products").select("id,code,name").like("code","ENC-%").order("name").limit(500),
+    db.from("encounter_access_links").select("product_id,url").limit(500),
   ]);
   const products=(p.data??[]) as Product[],assignments=(a.data??[]) as Assignment[];
+  const linksByProduct = new Map((links.data ?? []).map(link => [link.product_id, link.url]));
   const names=new Map(((m.data??[]) as Material[]).map(x=>[x.id,x]));
   return <main className={css.page}>
     <header className={css.header}>
@@ -71,5 +77,19 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
       </table></div>
       <p className={css.note}>A lista mostra apenas materiais com liberação configurada em Produtos → Configurar entregas. Os materiais associados na Biblioteca podem ainda não estar programados para liberação.</p>
     </section>}
+    <section className={css.section} id="links-encontros">
+      <h2>Links dos encontros online</h2>
+      <p className={css.note}>Cole o link do Google Meet ou do Google Agenda. Deixe o campo vazio e salve para retirar o acesso.</p>
+      {q.linkSalvo==="1" && <p role="status" className={css.message}>Link do encontro atualizado.</p>}
+      {encounters.error || links.error ? <p role="alert" className={css.error}>Não foi possível consultar os links dos encontros.</p> :
+        (encounters.data ?? []).map(event => <form key={event.id} action={saveEncounterAccessLink} className={css.form}>
+          <input type="hidden" name="product_id" value={event.id} />
+          <label htmlFor={`link-${event.id}`}>{event.name} ({event.code})</label>
+          <input id={`link-${event.id}`} name="encounter_url" type="url" maxLength={500}
+            defaultValue={linksByProduct.get(event.id) ?? ""} />
+          <button type="submit" className={css.button}>Salvar link da aula</button>
+        </form>)}
+      {!encounters.error && !encounters.data?.length && <p>Nenhum encontro cadastrado para venda.</p>}
+    </section>
   </main>;
 }

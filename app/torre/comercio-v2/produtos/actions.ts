@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import { parseEncounterLink } from "@/lib/commerce-v2/encounter-link";
 
 const route = "/torre/comercio-v2/produtos";
 
@@ -143,4 +144,28 @@ export async function deleteCommerceV2Product(form: FormData) {
   }
   revalidatePath(route);
   redirect(route + "?excluido=1");
+}
+
+export async function saveEncounterAccessLink(form: FormData) {
+  await requireAdmin();
+  const id = read(form, "product_id", 36);
+  const rawUrl = read(form, "encounter_url", 500);
+  const link = parseEncounterLink(rawUrl);
+  if (!/^[a-f0-9-]{36}$/i.test(id) || (rawUrl && !link)) {
+    redirect(route + "?erro=link_encontro#links-encontros");
+  }
+
+  const db = getSupabaseAdmin();
+  const { data: product, error: lookupError } = await db.from("products")
+    .select("id").eq("id", id).like("code", "ENC-%").maybeSingle();
+  if (lookupError || !product) redirect(route + "?erro=salvar_link_encontro#links-encontros");
+
+  const { error } = link
+    ? await db.from("encounter_access_links").upsert({ product_id: id, url: link.href })
+    : await db.from("encounter_access_links").delete().eq("product_id", id);
+  if (error) redirect(route + "?erro=salvar_link_encontro#links-encontros");
+
+  revalidatePath(route);
+  revalidatePath("/painel/encontro-online");
+  redirect(route + "?linkSalvo=1#links-encontros");
 }
