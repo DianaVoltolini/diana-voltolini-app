@@ -23,7 +23,7 @@ test("e-books: cards por compra independente, sem conteúdo do encontro",()=>{
 });
 test("encontro: card independente com materiais e download direto",()=>{
  assert.match(meeting,/purchases\.map\(order/);
- assert.match(meeting,/MATERIAIS DESTE ENCONTRO/);
+ assert.match(meeting,/Materiais do encontro/);
  assert.match(meeting,/origem=encontro/);
  assert.doesNotMatch(meeting,/href="\/painel\/ebooks"/);
  assert.match(meeting,/termsAcknowledged/);
