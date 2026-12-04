@@ -7,6 +7,7 @@ import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {ebookAccessActive,ebookAccessDateLabel,ebookAccessUntil} from "@/lib/ebooks/access";
 import {confirmEncounterAttendance} from "./actions";
 import {getStudentMaterialsForOrder} from "@/lib/commerce-v2/student-delivery";
+import {parseEncounterLink} from "@/lib/commerce-v2/encounter-link";
 import ProductPage from "../product-page";
 import styles from "./encounter-page.module.css";
 
@@ -23,13 +24,6 @@ const materials=[
   "Planilha de simulação",
   "Checklists operacionais",
 ];
-
-function getMeetingUrl() {
-  const url = URL.parse(process.env.REFORMA_TRIBUTARIA_2027_MEET_URL?.trim() ?? "");
-  return url?.origin === "https://meet.google.com" &&
-    !url.username && !url.password && /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(url.pathname)
-    ? url.href : null;
-}
 
 export default async function EncounterPage({searchParams}:Props){
   const auth=await createClient();
@@ -69,7 +63,12 @@ export default async function EncounterPage({searchParams}:Props){
     [order.id,await getStudentMaterialsForOrder(order)] as const
   )));
   const search=await searchParams;
-  const meetingUrl=getMeetingUrl();
+  const purchasedProductIds=[...new Set(purchases.map(order=>order.product_id))];
+  const accessLinks=purchasedProductIds.length
+    ? await db.from("encounter_access_links").select("product_id,url").in("product_id",purchasedProductIds)
+    : {data:[],error:null};
+  if(accessLinks.error) console.error("Encounter access links:",accessLinks.error.code);
+  const linksByProduct=new Map((accessLinks.data??[]).map(link=>[link.product_id,parseEncounterLink(link.url)]));
 
   return <ProductPage title="Meus Encontros Online" description="Suas inscrições, materiais e orientações, organizados por encontro.">
     <div className={styles.stack}>
@@ -88,6 +87,7 @@ export default async function EncounterPage({searchParams}:Props){
       const publishedMaterials=(availableMaterials??[]).filter(item=>item.product_id===order.product_id);
       const studentMaterials=studentMaterialsByOrder.get(order.id)??[];
       const v2EbookReady=studentMaterials.some(item=>item.category==="ebook" && item.isReleased);
+      const accessLink=linksByProduct.get(order.product_id);
       const confirmed=Boolean(confirmation?.terms_acknowledged_at);
       return <section className={styles.encounterCard} key={order.id}>
         <header className={styles.eventHeader}>
@@ -98,10 +98,10 @@ export default async function EncounterPage({searchParams}:Props){
           {isFirstEncounter ? <>
             <p className={styles.eventDate}><strong>21 de janeiro de 2027 · 19h30 às 21h</strong></p>
             <p className={styles.eventNotice}>Horário de Brasília · Google Meet</p>
-            {meetingUrl ? <a className={styles.primaryButton} href={meetingUrl} target="_blank" rel="noopener noreferrer">
-              Entrar no encontro ↗
-            </a> : <p className={styles.eventNotice}>O link do Google Meet será disponibilizado aqui.</p>}
           </> : <p className={styles.eventNotice}>{product.checkout_description??"Os detalhes e orientações deste encontro serão comunicados pela organização."}</p>}
+          {accessLink ? <a className={styles.primaryButton} href={accessLink.href} target="_blank" rel="noopener noreferrer">
+            {accessLink.label} ↗
+          </a> : <p className={styles.eventNotice}>O link de participação será disponibilizado aqui.</p>}
         </header>
 
         <div className={styles.eventBody}>
