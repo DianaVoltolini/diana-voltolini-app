@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { saveCommerceV2Product } from "../actions";
+import { saveCommerceV2Product, saveProductMaterial } from "../actions";
 import css from "../../commercial.module.css";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
@@ -18,17 +18,28 @@ const messages: Record<string,string> = {
   salvar: "Não foi possível salvar as alterações. Tente novamente.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
-export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string}>}){
+export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string}>}){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
     .select("id,code,name,product_type,description,delivery_description,sales_page_url")
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
+  const materialData = product ? await Promise.all([
+    db.from("commerce_v2_materials").select("id,title,is_archived,available_to_student").order("title").limit(500),
+    db.from("commerce_v2_material_product_eligibility").select("material_id").eq("product_id", product.id),
+    db.from("commerce_v2_product_materials").select("material_id,release_mode,release_date").eq("product_id", product.id),
+  ]) : null;
+  const [catalog, links, schedules] = materialData ?? [];
+  const linkedIds = new Set(links?.data?.map(link => link.material_id));
+  const scheduleByMaterial = new Map(schedules?.data?.map(row => [row.material_id, row]));
+  const linked = (catalog?.data ?? []).filter(material => linkedIds.has(material.id));
+  const available = (catalog?.data ?? []).filter(material => !material.is_archived && !linkedIds.has(material.id));
+
   return <main className={css.page}>
     <header className={css.header}><div><p className={css.eyebrow}>TORRE · ÁREA COMERCIAL · PRODUTOS</p>
       <h1 className={css.title}>{product?"Editar produto":"Cadastrar Produto"}</h1>
-      <p className={css.subtitle}>Primeiro cadastre o produto. Depois selecione os materiais na Biblioteca.</p>
+      <p className={css.subtitle}>Organize os dados do produto e escolha os arquivos da Biblioteca que fazem parte dele.</p>
     </div><Link className={css.secondary} href="/torre/comercio-v2/produtos">Voltar aos produtos</Link></header>
     {q.erro&&<p role="alert" className={css.error}>{messages[q.erro]??"Não foi possível salvar o produto."}</p>}
     {result?.error&&<p role="alert" className={css.error}>Falha ao consultar o produto. Nenhuma alteração foi realizada.</p>}
@@ -44,11 +55,49 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
           <label>Nome do produto<input name="name" required minLength={3} maxLength={180} placeholder="Nome do produto" defaultValue={product?.name??""}/></label>
         </div>
         <label>Descrição<textarea name="description" rows={5} maxLength={8000} defaultValue={product?.description??""}/></label>
-        <label>O que será entregue<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""} placeholder="Ex.: e-book, aula ao vivo e exercícios. A seleção de arquivos é feita na Biblioteca."/></label>
+        <label>O que será entregue<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""} placeholder="Ex.: e-book, aula ao vivo e exercícios."/></label>
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
         <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem modifica o checkout.</p>
         <div className={css.actions}><button type="submit">Salvar produto</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
       </form>
+    </section>}
+    {product && <section className={css.section} id="materiais">
+      <h2>Materiais relacionados</h2>
+      <p className={css.note}>Os vínculos salvos aqui também aparecem em Meus Materiais. Para liberar os arquivos aos compradores, configure as entregas.</p>
+      {q.novo === "1" && <p className={css.message} role="status">Produto salvo. Você já pode adicionar materiais.</p>}
+      {q.materiais === "salvo" && <p className={css.message} role="status">Vínculo atualizado.</p>}
+      {q.materiais === "erro" && <p className={css.error} role="alert">Não foi possível atualizar o vínculo. Confira o material e tente novamente.</p>}
+      {catalog?.error || links?.error || schedules?.error ? <p className={css.error} role="alert">Não foi possível consultar os materiais.</p> : <>
+        {available.length > 0 && <form action={saveProductMaterial} className={css.form}>
+          <input type="hidden" name="product_id" value={product.id}/>
+          <input type="hidden" name="operation" value="add"/>
+          <label>Escolher material<select name="material_id" defaultValue="" required>
+            <option value="" disabled>Selecione um material</option>
+            {available.map(material => <option key={material.id} value={material.id}>{material.title}</option>)}
+          </select></label>
+          <div><button type="submit">Vincular material</button></div>
+        </form>}
+        {linked.length > 0 ? <div className={css.tableScroll}><table className={css.table}>
+          <thead><tr><th>Material</th><th>Liberação</th><th>Ação</th></tr></thead>
+          <tbody>{linked.map(material => {
+            const scheduled = scheduleByMaterial.get(material.id);
+            const release = scheduled?.release_mode === "after_payment" ? "Após pagamento confirmado" :
+              scheduled?.release_date ? "A partir de " + scheduled.release_date.split("-").reverse().join("/") : "Sem programação";
+            return <tr key={material.id}>
+              <td>{material.title}</td>
+              <td>{material.is_archived ? "Arquivado" : !material.available_to_student ? "Indisponível para aluno" : release}</td>
+              <td><form action={saveProductMaterial}>
+                <input type="hidden" name="product_id" value={product.id}/>
+                <input type="hidden" name="material_id" value={material.id}/>
+                <input type="hidden" name="operation" value="remove"/>
+                <button className={css.secondary} type="submit" aria-label={`Desvincular ${material.title}`}>Desvincular</button>
+              </form></td>
+            </tr>;
+          })}</tbody>
+        </table></div> : <p className={css.note}>Nenhum material vinculado.</p>}
+        <p className={css.note}>Desvincular um material também retira a programação dele neste produto.</p>
+        <Link className={css.secondary} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}`}>Configurar entregas</Link>
+      </>}
     </section>}
   </main>;
 }
