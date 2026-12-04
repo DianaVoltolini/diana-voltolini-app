@@ -19,8 +19,8 @@ const steps = [
     number: "02",
     title: "Organize os arquivos",
     description: "Cadastre cada e-book, apresentação, planilha ou checklist uma única vez. Depois, relacione o arquivo aos produtos que o incluem.",
-    primary: { href: "/torre/comercio-v2/materiais/novo", label: "Adicionar material" },
-    secondary: { href: "/torre/comercio-v2/materiais", label: "Abrir biblioteca de arquivos" },
+    primary: { href: "/torre/biblioteca/materiais/novo", label: "Adicionar material" },
+    secondary: { href: "/torre/biblioteca/materiais", label: "Abrir biblioteca de arquivos" },
   },
   {
     number: "03",

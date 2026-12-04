@@ -9,5 +9,5 @@ export const dynamic="force-dynamic";
 
 export default async function RetiredProductDeliveriesPage(){
   await requireAdmin();
-  redirect("/torre/comercio-v2/materiais");
+  redirect("/torre/biblioteca/materiais");
 }

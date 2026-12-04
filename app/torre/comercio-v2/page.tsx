@@ -17,7 +17,7 @@ const catalogue = [
 
 const stages = [
   {name:"01 · Produtos",status:"Cadastros existentes",description:"Produtos V2 vinculados ao catálogo comercial. A ativação de vendas é conferida separadamente.",href:"/torre/comercio-v2/produtos"},
-  {name:"02 · Biblioteca de materiais",status:"Entrega integrada em produtos selecionados",description:"Materiais privados e programação por produto, com acesso conforme compra confirmada.",href:"/torre/comercio-v2/materiais"},
+  {name:"02 · Biblioteca de materiais",status:"Entrega integrada em produtos selecionados",description:"Materiais privados e programação por produto, com acesso conforme compra confirmada.",href:"/torre/biblioteca/materiais"},
   {name:"03 · Ofertas e preços",status:"Encontro e e-book conectados",description:"O checkout atual utiliza a oferta do encontro e o preço cadastrado do e-book.",href:"/torre/comercio-v2/ofertas"},
   {name:"04 · Páginas de vendas",status:"Publicação V2 controlada",description:"Páginas V2 não substituem automaticamente as páginas públicas já utilizadas nas vendas.",href:"/torre/comercio-v2/paginas"},
   {name:"05 · Checkout",status:"Checkout atual em funcionamento",description:"Encontro e e-book utilizam o checkout central. Os demais produtos ainda dependem de liberação específica.",href:null},
