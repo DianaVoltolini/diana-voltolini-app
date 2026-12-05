@@ -14,10 +14,9 @@ export default function TorreSidebar(){
  <div className={styles.group}><span className={styles.groupLabel}>MARKETING</span>{item("/torre/leads","Leads")}{item("/torre/conteudos","Blog")}{item("/torre/sugestoes","Sugestões de conteúdo")}{item("/torre/ctas","CTAs do Blog")}{item("/torre/modelos-email","Modelos de E-mail")}{item(campaignResults,"Resultados das campanhas")}{item("/torre/gerador-ebooks","Gerador de E-books")}</div>
  <div className={styles.group}><span className={styles.groupLabel}>Biblioteca</span>
   {item("/torre/biblioteca/materiais","Meus Materiais")}
-  {item("/torre/comercio-v2/produtos","Meus Produtos")}
   {item("/torre/landings","Minhas Landpages")}
  </div>
- <div className={styles.group}><span className={styles.groupLabel}>ÁREA COMERCIAL · EM IMPLANTAÇÃO</span>{item("/torre/comercio-v2","Visão geral",true)}{item("/torre/comercio-v2/ofertas","Ofertas e Preços")}{item("/torre/comercio-v2/paginas","Páginas de Vendas")}</div>
+ <div className={styles.group}><span className={styles.groupLabel}>ÁREA COMERCIAL</span>{item("/torre/comercio-v2","Visão geral",true)}{item("/torre/comercio-v2/produtos","Produtos e Preços")}{item("/torre/comercio-v2/paginas","Páginas de Vendas")}</div>
  <div className={styles.group}><span className={styles.groupLabel}>AUDITORIA · ACOMPANHAMENTO</span>{item("/torre/auditoria","Visão geral e pendências")}{item("/torre/auditoria?filtro=concluidas","Concluídas")}</div>
  </nav>;
  return <aside className={styles.sidebar} data-ebook-chrome><div className={styles.desktop}>{navigation}</div><details className={styles.mobile}><summary>Menu administrativo</summary>{navigation}</details></aside>;

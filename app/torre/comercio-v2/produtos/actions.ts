@@ -31,6 +31,26 @@ export async function saveCommerceV2Product(form: FormData) {
   const description = read(form, "description", 8000);
   const deliveryDescription = read(form, "delivery_description", 4000);
   const salesPageUrl = read(form, "sales_page_url", 500);
+  const regularText=read(form,"regular_price",30), promoText=read(form,"promotional_price",30);
+  const promoStart=read(form,"promo_starts_on",10), promoEnd=read(form,"promo_ends_on",10);
+  const moneyToCents=(value:string):number|null=>{
+    const normalized=value.replace(/\s/g,"").replace(",",".");
+    if(!/^(0|[1-9]\d{0,7})(\.\d{1,2})?$/.test(normalized)) return null;
+    const [whole,fraction=""]=normalized.split(".");
+    const cents=Number(whole)*100+Number(fraction.padEnd(2,"0"));
+    return Number.isSafeInteger(cents)&&cents>0&&cents<=1000000000?cents:null;
+  };
+  const validDate=(value:string)=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [y,m,d]=value.split("-").map(Number),check=new Date(Date.UTC(y,m-1,d));
+    return check.getUTCFullYear()===y&&check.getUTCMonth()===m-1&&check.getUTCDate()===d;
+  };
+  const regular=regularText?moneyToCents(regularText):null;
+  const promo=promoText?moneyToCents(promoText):null;
+  const hasPrice=Boolean(regularText||promoText||promoStart||promoEnd);
+  if(hasPrice&&(!regular|| (promoText&&!promo) ||
+    (promo!==null&&(promo>=regular||!validDate(promoStart)||!validDate(promoEnd)||promoEnd<promoStart)) ||
+    (promo===null&&Boolean(promoStart||promoEnd)))) destination("validacao",id);
 
   if ((id && !/^[a-f0-9-]{36}$/i.test(id)) ||
       !/^[A-Z0-9][A-Z0-9_-]{2,59}$/.test(code) ||
@@ -53,6 +73,32 @@ export async function saveCommerceV2Product(form: FormData) {
   }
 
   const db = getSupabaseAdmin();
+  async function saveIntegratedOffer(productId:string) {
+    if(!hasPrice) return;
+    const {data:offers,error:offersError}=await db.from("commerce_v2_offers")
+      .select("id,version,status").eq("product_id",productId).limit(2);
+    if(offersError||(offers??[]).length>1) destination("preco",productId);
+    const existingOffer=offers?.[0];
+    const offerFields={
+      name:(name+" — preço").slice(0,160),
+      regular_price_cents:regular!,
+      promotional_price_cents:promo,
+      promo_starts_on:promo===null?null:promoStart,
+      promo_ends_on:promo===null?null:promoEnd,
+      updated_by:userId,updated_at:new Date().toISOString(),
+    };
+    if(existingOffer){
+      const {data,error}=await db.from("commerce_v2_offers").update({...offerFields,version:existingOffer.version+1})
+        .eq("id",existingOffer.id).eq("version",existingOffer.version).eq("status","draft").select("id").maybeSingle();
+      if(error||!data) destination("preco",productId);
+    } else {
+      const {error}=await db.from("commerce_v2_offers").insert({
+        ...offerFields,product_id:productId,status:"draft",currency:"BRL",version:1,created_by:userId,
+      });
+      if(error) destination("preco",productId);
+    }
+  }
+
   const common = {
     name, product_type: productType,
     description: optional(description),
@@ -106,9 +152,11 @@ export async function saveCommerceV2Product(form: FormData) {
       console.error("Commerce V2 insert:", error?.code);
       destination(error?.code === "23505" ? "duplicado" : "salvar", id);
     }
+    await saveIntegratedOffer(created.id);
     revalidatePath(route);
     redirect(route + "/novo?editar=" + created.id + "&novo=1" + (productType === "service" ? "" : "#materiais"));
   }
+  if (id) await saveIntegratedOffer(id);
   revalidatePath(route);
   if (id) revalidatePath(route + "/novo");
   redirect(route + "?salvo=1");
