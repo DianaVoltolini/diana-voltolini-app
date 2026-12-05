@@ -8,6 +8,7 @@ import css from "../../commercial.module.css";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 type Offer = { id:string; version:number; regular_price_cents:number; promotional_price_cents:number|null; promo_starts_on:string|null; promo_ends_on:string|null };
+type PriceRevision = { id:number; version:number; regular_price_cents:number; promotional_price_cents:number|null; promo_starts_on:string|null; promo_ends_on:string|null; saved_at:string };
 const priceText=(cents:number|null|undefined)=>cents==null?"":(cents/100).toFixed(2).replace(".",",");
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
 const messages: Record<string,string> = {
@@ -31,6 +32,8 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
   const product=result?.data;
   const offerResult=product?await db.from("commerce_v2_offers").select("id,version,regular_price_cents,promotional_price_cents,promo_starts_on,promo_ends_on").eq("product_id",product.id).limit(2):null;
   const offer=((offerResult?.data??[]) as Offer[])[0]??null;
+  const historyResult=offer?await db.from("commerce_v2_offer_revisions").select("id,version,regular_price_cents,promotional_price_cents,promo_starts_on,promo_ends_on,saved_at").eq("offer_id",offer.id).order("version",{ascending:false}).limit(20):null;
+  const history=(historyResult?.data??[]) as PriceRevision[];
   const acceptsMaterials = product && product.product_type !== "service";
   const materialData = acceptsMaterials ? await Promise.all([
     db.from("commerce_v2_materials").select("id,title,is_archived,available_to_student").order("title").limit(500),
@@ -76,8 +79,12 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
 
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
         <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem modifica o checkout.</p>
-        <div className={css.actions}><button type="submit">Salvar produto</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
+        <div className={css.actions}><button type="submit">Salvar produto e preços</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
       </form>
+      {offer&&<section className={css.section}><h2>Histórico de preços</h2>
+        {historyResult?.error?<p className={css.error}>Não foi possível consultar o histórico.</p>:
+          <ol>{history.map(row=><li key={row.id}>Versão {row.version} · {new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short"}).format(new Date(row.saved_at))} · Normal {new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(row.regular_price_cents/100)} · Promoção {row.promotional_price_cents===null?"—":new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(row.promotional_price_cents/100)}{row.promo_starts_on&&row.promo_ends_on? ` · ${row.promo_starts_on.split("-").reverse().join("/")} a ${row.promo_ends_on.split("-").reverse().join("/")}`:""}</li>)}</ol>}
+      </section>}
     </section>}
     {q.novo === "1" && !acceptsMaterials && <p className={css.message} role="status">Serviço salvo.</p>}
     {acceptsMaterials && <section className={css.section} id="materiais">
