@@ -9,13 +9,16 @@ import {updateFiscalServiceStatus,uploadFiscalAdminFile,sendFiscalAdminMessage} 
 import {fiscalQuoteTokenReady,quoteUrl,whatsappQuoteUrl} from "@/lib/fiscal/analysis-quote-links";
 import {fiscalRequestLabel,fiscalEventLabel} from "@/lib/fiscal/analysis-torre-labels";
 import {fiscalAnalysisStage} from "@/lib/fiscal/analysis-operational-stage";
+import FiscalAnalysisReport from "@/components/fiscal-analysis-report";
+import ReportEditor from "./ReportEditor";
+import {publishFiscalReport} from "../report-actions";
 import TorreQuoteInline from "./TorreQuoteInline";
 import css from "../../comercio-v2/commercial.module.css";
 import ui from "../fiscal-operational.module.css";
 
 export const metadata:Metadata={title:"Solicitação de Análise Fiscal | Torre"};
 export const dynamic="force-dynamic";
-type Props={params:Promise<{id:string}>;searchParams:Promise<{salvo?:string;erro?:string;email?:string;mensagem?:string;arquivo?:string;situacao?:string;revisao?:string}>};
+type Props={params:Promise<{id:string}>;searchParams:Promise<{salvo?:string;erro?:string;email?:string;mensagem?:string;arquivo?:string;situacao?:string;revisao?:string;relatorio?:string}>};
 type Request={id:string;protocol:string|null;customer_name:string;customer_email:string;customer_phone:string;preferred_contact:string;question:string;status:string;paid_at:string|null;created_at:string};
 type Quote={id:string;version:number;status:string;email_sent_at:string|null;amount_cents:number;scope:string;order_id:string|null;notes:string|null;delivery_business_days:number;valid_until:string;created_at:string};
 type Attachment={id:string;original_filename:string;size_bytes:number;created_at:string;visible_to_client:boolean;uploaded_by_role:string;media_type:string};
@@ -37,6 +40,7 @@ const errors:Record<string,string>={
  transicao:"Esta mudança de situação não é permitida.",
  entrega_obrigatoria:"Antes de concluir, disponibilize um PDF ou Word ao cliente.",
  conferencia_entrega:"Não foi possível conferir o documento da entrega.",
+ relatorio_validacao:"Confira título e conteúdo.",relatorio_salvar:"Não foi possível salvar. Atualize a página e confira se o atendimento está ativo.",relatorio_enviar:"Não foi possível enviar a versão salva. Atualize a página.",
  revisao_bloqueada:"A Proposta já tem pedido ou cobrança, ou não permite revisão."
 };
 const deliveryMime=["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
@@ -57,6 +61,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
  ]);
  if(!req.data)notFound();
  const request=req.data as Request;
+ const {data:report,error:reportError}=await db.from("fiscal_analysis_reports").select("title,body,updated_at,published_at").eq("request_id",id).maybeSingle();
  const {data:initialInfo,error:initialInfoError}=await db.from("fiscal_analysis_complementary").select("city,uf,tax_regime,details,created_at").eq("request_id",id).maybeSingle();
  const quoteList=(quotes.data??[]) as Quote[];
  const latest=quoteList[0]??null;
@@ -124,13 +129,18 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
     {whatsapp&&<a className={css.secondary} href={whatsapp} target="_blank" rel="noopener noreferrer">Enviar WhatsApp ao cliente</a>}
     {stage.key==="expired"&&<p className={css.note}>Oportunidade encerrada comercialmente por vencimento, sem cancelar ou apagar o cadastro. O futuro contato comercial está registrado na Auditoria.</p>}
     {stage.key==="approved"&&<p className={css.note}>Consulte a cobrança existente no Bling e aguarde a conciliação. A aprovação não autoriza entrega antes do pagamento.</p>}
+    {query.relatorio==="salvo"&&<p className={css.message}>Rascunho salvo. Confira a prévia antes de enviar.</p>}
+    {query.relatorio==="enviado"&&<p className={css.message}>Análise disponibilizada ao cliente.</p>}
+    {reportError&&<p className={css.error}>Não foi possível consultar o relatório.</p>}
+    {showDelivery&&initialInfo&&!reportError&&!report?.published_at&&<div className={css.form}><h3>Elaborar análise fiscal</h3><ReportEditor key={report?.updated_at??"new"} id={id} title={report?.title??"Análise Fiscal Individualizada"} body={report?.body??""} version={report?.updated_at??""}/></div>}
+    {report&&<div className={css.form}><h3>{report.published_at?"Análise enviada":"Prévia da versão salva"}</h3><FiscalAnalysisReport title={report.title} body={report.body} protocol={request.protocol??id.slice(0,8)} publishedAt={report.published_at}/>{showDelivery&&!report.published_at&&<form action={publishFiscalReport} className={css.actions}><input type="hidden" name="request_id" value={id}/><input type="hidden" name="version" value={report.updated_at}/><button className={css.button} type="submit">Enviar versão salva e concluir análise</button></form>}</div>}
     {showDelivery&&<div className={css.form}>
      <form action={uploadFiscalAdminFile} className={css.form} encType="multipart/form-data">
       <input type="hidden" name="request_id" value={request.id}/>
-      <label>Documento final da análise (PDF ou Word)<input type="file" name="document" accept=".pdf,.docx" required/></label>
+      <label>Documento complementar ou entrega em PDF/Word<input type="file" name="document" accept=".pdf,.docx" required/></label>
       <input type="hidden" name="visible_to_client" value="yes"/>
       <p className={css.note}>Até 15 MB. O documento será disponibilizado ao cliente. Nenhuma cobrança é gerada.</p>
-      <div className={css.actions}><button className={css.button} type="submit">{deliveryReady?"Adicionar documento de entrega":"Disponibilizar entrega"}</button></div>
+      <div className={css.actions}><button className={css.button} type="submit">{deliveryReady?"Adicionar documento de entrega":"Disponibilizar arquivo"}</button></div>
      </form>
      {deliveryReady&&<p className={css.message}>Documento final já disponível ao cliente.</p>}
      {request.status==="paid"&&<form action={updateFiscalServiceStatus} className={css.actions}>
