@@ -5,6 +5,7 @@ import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {getFiscalClientRequest} from "@/lib/fiscal/analysis-service";
 import {sendFiscalClientMessage,uploadFiscalClientFile} from "@/app/torre/analises-fiscais/service-actions";
 import css from "../../../torre/comercio-v2/commercial.module.css";
+import {FiscalContractScope} from "../FiscalContractScope";
 export const metadata:Metadata={title:"Meu atendimento fiscal | Diana Voltolini",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
 const statusLabel:Record<string,string>={paid:"Pagamento confirmado",in_progress:"Em análise",awaiting_client:"Aguardando informações",completed:"Concluído",cancelled:"Cancelado"};
@@ -15,11 +16,14 @@ export default async function FiscalClientService({params,searchParams}:Props){
  const found=await getFiscalClientRequest(id);
  if(!found)notFound();
  const db=getSupabaseAdmin();
- const [{data:messages,error:messageError},{data:files,error:fileError}]=await Promise.all([
+ const [{data:messages,error:messageError},{data:files,error:fileError},{data:quotes,error:quoteError}]=await Promise.all([
   db.from("fiscal_analysis_messages").select("id,sender_role,body,created_at").eq("request_id",id).eq("visible_to_client",true).order("created_at",{ascending:true}).limit(200),
-  db.from("fiscal_analysis_attachments").select("id,original_filename,size_bytes,created_at,uploaded_by_role,media_type").eq("request_id",id).eq("visible_to_client",true).order("created_at",{ascending:false}).limit(100)
+  db.from("fiscal_analysis_attachments").select("id,original_filename,size_bytes,created_at,uploaded_by_role,media_type").eq("request_id",id).eq("visible_to_client",true).order("created_at",{ascending:false}).limit(100),
+  db.from("fiscal_analysis_quotes").select("id,version,scope,notes,amount_cents,delivery_business_days,status,order_id").eq("request_id",id).in("status",["accepted","sent"]).not("order_id","is",null).order("version",{ascending:false}).limit(5)
  ]);
  const item=found.request;
+ const contractedQuote=quotes?.find(q=>q.status==="accepted")??quotes?.[0]??null;
+ const money=(cents:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
  const canReply=["paid","in_progress","awaiting_client"].includes(item.status);
  const errors:Record<string,string>={
   mensagem:"Verifique a mensagem (até 10.000 caracteres).",salvar_mensagem:"Não foi possível enviar a mensagem.",
@@ -36,8 +40,22 @@ export default async function FiscalClientService({params,searchParams}:Props){
   {erro&&<p className={css.error} role="alert">{errors[erro]??"Não foi possível concluir a operação."}</p>}
   <div className={css.grid}>
    <section className={css.section}><h2>Situação</h2><p className={css.status}>{statusLabel[item.status]??item.status}</p><p className={css.note}>Solicitada em {date(item.created_at)}</p></section>
-   <section className={css.section}><h2>Sua solicitação</h2><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{item.question}</p></section>
+   <section className={css.section}><h2>Serviço contratado</h2>
+    {quoteError?<p className={css.error}>Não foi possível consultar o escopo da Proposta.</p>:
+     !contractedQuote?<p className={css.note}>Escopo indisponível. Consulte o atendimento para confirmar sua contratação.</p>:
+     <>
+      <p><strong>Valor contratado:</strong> {money(contractedQuote.amount_cents)}</p>
+      <p><strong>Prazo de entrega previsto na Proposta:</strong> {contractedQuote.delivery_business_days} dias úteis</p>
+      <h3>Escopo da análise</h3>
+      <FiscalContractScope scope={contractedQuote.scope}/>
+      {contractedQuote.notes&&<div style={{marginTop:18}}><h3>Observações da Proposta</h3><FiscalContractScope scope={contractedQuote.notes}/></div>}
+     </>}
+   </section>
   </div>
+  <details className={css.section}>
+   <summary style={{cursor:"pointer",fontWeight:700}}>Consultar minha dúvida original</summary>
+   <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",marginTop:14}}>{item.question}</p>
+  </details>
   <section className={css.section}><h2>Mensagens do atendimento</h2>
    {messageError?<p className={css.error}>Não foi possível carregar as mensagens.</p>:
     !messages?.length?<p className={css.note}>Nenhuma mensagem registrada.</p>:
