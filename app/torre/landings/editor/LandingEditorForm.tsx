@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,useTransition} from "react";
+import Link from "next/link";
 import {saveLandingWithFeedback,type LandingSaveState} from "../actions";
 import styles from "./page.module.css";
 
@@ -7,10 +8,10 @@ type Landing={
  id:string; campaign_name?:string|null; title?:string|null; slug?:string|null;
  eyebrow?:string|null;button_text?:string|null;summary?:string|null;
  benefit_1?:string|null;benefit_2?:string|null;benefit_3?:string|null;
- cover_path?:string|null;delivery_title?:string|null;file_path?:string|null;status?:string|null;
+ cover_path?:string|null;delivery_title?:string|null;file_path?:string|null;material_id?:string|null;status?:string|null;
 };
 const DRAFT_PREFIX="dv-landing-editor-draft:";
-const LIMIT_COVER=5*1024*1024,LIMIT_PDF=10*1024*1024;
+const LIMIT_COVER=5*1024*1024;
 function readDraft(form:HTMLFormElement){
   const fields:Record<string,string|boolean>={};
   for(const element of Array.from(form.elements)){
@@ -20,7 +21,10 @@ function readDraft(form:HTMLFormElement){
   }
   return fields;
 }
-export default function LandingEditorForm({landing}:{landing:Landing|null}){
+type MaterialOption={id:string;title:string;original_filename:string|null};
+export default function LandingEditorForm({landing,materials,materialsError}:{
+ landing:Landing|null;materials:MaterialOption[];materialsError:boolean;
+}){
  const formRef=useRef<HTMLFormElement>(null);
  const storageKey=DRAFT_PREFIX+(landing?.id||"new");
  const [draftAvailable,setDraftAvailable]=useState(false);
@@ -64,12 +68,8 @@ export default function LandingEditorForm({landing}:{landing:Landing|null}){
    e.preventDefault();
    const form=e.currentTarget;
    const cover=form.elements.namedItem("cover") as HTMLInputElement|null;
-   const file=form.elements.namedItem("file") as HTMLInputElement|null;
    if(cover?.files?.[0]&&cover.files[0].size>LIMIT_COVER){
      setState({status:"error",message:"A capa ultrapassa 5 MB. Escolha uma imagem menor antes de salvar."});return;
-   }
-   if(file?.files?.[0]&&file.files[0].size>LIMIT_PDF){
-     setState({status:"error",message:"O PDF ultrapassa 10 MB. Escolha um arquivo menor."});return;
    }
    const data=new FormData(form);
    storeDraft();
@@ -111,7 +111,19 @@ export default function LandingEditorForm({landing}:{landing:Landing|null}){
  <label>Capa da landing (PNG, JPG, WebP ou PDF, máximo 5 MB)<input type="file" name="cover" accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"/>
  {landing?.cover_path&&<div className={styles.coverOptions}><label className={styles.coverCheckbox}><input type="checkbox" name="remove_cover" value="yes"/>Remover capa atual ao salvar</label><small>Ou selecione outro arquivo para substituir.</small></div>}</label>
  <label>Título da entrega<input name="delivery_title" maxLength={180} defaultValue={landing?.delivery_title??"Seu material está pronto"}/></label>
- <label>Material para download — PDF (máximo 10 MB)<input type="file" name="file" accept="application/pdf"/>{landing?.file_path&&<small>Arquivo já cadastrado. Envie outro apenas para substituir a entrega nas próximas inscrições.</small>}</label>
+ <label>Material para download
+  <select name="material_id" defaultValue={landing?.material_id??""}>
+   <option value="">{landing?.file_path?"Manter o PDF atual":"Selecione um PDF de Meus Materiais"}</option>
+   {landing?.material_id&&!materials.some(material=>material.id===landing.material_id)&&
+    <option value={landing.material_id}>Material atual indisponível</option>}
+   {materials.map(material=><option key={material.id} value={material.id}>
+    {material.title}{material.original_filename?" · "+material.original_filename:""}
+   </option>)}
+  </select>
+  <small>O PDF selecionado será entregue gratuitamente nesta página. Atualizações no arquivo da Biblioteca passam a valer aqui.</small>
+ </label>
+ {materialsError&&<p role="alert">Não foi possível consultar Meus Materiais.</p>}
+ <Link href="/torre/biblioteca/materiais" target="_blank" rel="noopener noreferrer">Abrir Meus Materiais ↗</Link>
  <label>Status<select name="status" defaultValue={landing?.status??"draft"}><option value="draft">Rascunho</option>{landing&&<option value="published">Publicada</option>}</select></label>
  <button type="submit" disabled={pending}>{pending?"Salvando...":"Salvar landing"}</button>
  </form>

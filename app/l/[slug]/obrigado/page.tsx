@@ -1,4 +1,5 @@
 import {notFound} from "next/navigation";
+import {resolveLandingMaterial} from "@/lib/marketing/landing-material";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import Link from "next/link";
 import Image from "next/image";
@@ -9,11 +10,13 @@ export default async function Thanks({params,searchParams}:{params:Promise<{slug
  const {slug}=await params,{token}=await searchParams;
  if(!token||!/^[0-9a-f-]{36}$/i.test(token))notFound();
  const db=getSupabaseAdmin();
- const {data:landing}=await db.from("marketing_landings").select("id,title,delivery_title,file_path,cover_path").eq("slug",slug).eq("status","published").maybeSingle();
- if(!landing?.file_path)notFound();
+ const {data:landing}=await db.from("marketing_landings").select("id,title,delivery_title,file_path,material_id,cover_path").eq("slug",slug).eq("status","published").maybeSingle();
+ if(!landing)notFound();
  const {data:lead}=await db.from("marketing_leads").select("id,newsletter_opt_in").eq("landing_id",landing.id).eq("delivery_token",token).maybeSingle();
  if(!lead)notFound();
- const {data:signed,error}=await db.storage.from("marketing-deliveries").createSignedUrl(landing.file_path,600);
+ const delivery=await resolveLandingMaterial(db,landing);
+ if(!delivery)notFound();
+ const {data:signed,error}=await db.storage.from(delivery.bucket).createSignedUrl(delivery.path,600);
  if(error||!signed?.signedUrl)throw new Error("Não foi possível disponibilizar o material.");
  const {data:cover}=landing.cover_path?await db.storage.from("marketing-deliveries").createSignedUrl(landing.cover_path,600):{data:null};
  return <main className={styles.page}>
