@@ -11,6 +11,7 @@ type Query = { salvo?: string; erro?: string; excluido?: string; linkSalvo?: str
 type Product = { id:string; code:string; name:string; product_type:string; created_at:string };
 type Assignment = { product_id:string; material_id:string; release_mode:string; release_date:string|null };
 type Material = { id:string; title:string; available_to_student:boolean };
+type Offer = { product_id:string; regular_price_cents:number; promotional_price_cents:number|null; promo_starts_on:string|null; promo_ends_on:string|null };
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
 const errors:Record<string,string> = {
   link_encontro:"Informe um link válido do Google Meet ou Google Agenda.",
@@ -34,8 +35,10 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
     db.from("commerce_v2_material_product_eligibility").select("product_id,material_id").limit(5000),
     db.from("products").select("id,code,name").like("code","ENC-%").order("name").limit(500),
     db.from("encounter_access_links").select("product_id,url").limit(500),
+    db.from("commerce_v2_offers").select("product_id,regular_price_cents,promotional_price_cents,promo_starts_on,promo_ends_on").limit(5000),
   ]);
   const products=(p.data??[]) as Product[],assignments=(a.data??[]) as Assignment[];
+  const offersByProduct=new Map(((offersResult.data??[]) as Offer[]).map(o=>[o.product_id,o]));
   const filtered = products.filter(product => q.tipo === "servicos" ? product.product_type === "service" :
     q.tipo === "produtos" ? product.product_type !== "service" : true);
   const linksByProduct = new Map((links.data ?? []).map(link => [link.product_id, link.url]));
@@ -43,14 +46,14 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
   return <main className={css.page}>
     <header className={css.header}>
       <div><p className={css.eyebrow}>TORRE · ÁREA COMERCIAL</p>
-      <h1 className={css.title}>Meus Produtos</h1>
-      <p className={css.subtitle}>Consulte seus produtos e serviços. Os materiais dos produtos podem ser vinculados na edição.</p></div>
-      <Link className={css.button} href="/torre/comercio-v2/produtos/novo">+ Cadastrar Produto</Link>
+      <h1 className={css.title}>Produtos e Preços</h1>
+      <p className={css.subtitle}>Cadastre o produto, seus preços e as datas promocionais em um só lugar. Os materiais também são vinculados na edição.</p></div>
+      <Link className={css.button} href="/torre/comercio-v2/produtos/novo">+ Cadastrar produto</Link>
     </header>
     {q.salvo==="1"&&<p className={css.message}>Produto salvo.</p>}
     {q.excluido==="1"&&<p role="status" className={css.message}>Produto excluído.</p>}
     {q.erro&&<p className={css.error}>{errors[q.erro]??"Não foi possível salvar."}</p>}
-    {(p.error||a.error||m.error||e.error)?<p className={css.error}>Não foi possível consultar o catálogo ou as entregas. Nenhum dado foi alterado.</p>:
+    {(p.error||a.error||m.error||e.error||offersResult.error)?<p className={css.error}>Não foi possível consultar o catálogo ou as entregas. Nenhum dado foi alterado.</p>:
     <section className={css.section}>
       <nav className={css.actions} aria-label="Filtrar catálogo">
         {[["", "Todos"], ["produtos", "Produtos"], ["servicos", "Serviços"]].map(([value, label]) => {
@@ -61,7 +64,7 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
       </nav>
       <h2>Cadastros ({filtered.length})</h2>
       <div className={css.tableScroll}><table className={css.table}>
-        <thead><tr><th>Código</th><th>Produto</th><th>Tipo</th><th>Materiais para entrega</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Código</th><th>Produto</th><th>Tipo</th><th>Preço</th><th>Materiais para entrega</th><th>Ações</th></tr></thead>
         <tbody>{filtered.map(product=>{
           const isService = product.product_type === "service";
           const included=assignments.filter(x=>x.product_id===product.id);
@@ -69,6 +72,7 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
           return <tr key={product.id}>
             <td>{product.code}</td><td><strong>{product.name}</strong></td>
             <td>{types[product.product_type]??product.product_type}</td>
+            <td>{(()=>{const offer=offersByProduct.get(product.id);if(!offer)return "Não definido";const promo=offer.promotional_price_cents!==null&&offer.promo_starts_on&&offer.promo_ends_on?` · promoção ${new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(offer.promotional_price_cents/100)} (${offer.promo_starts_on.split("-").reverse().join("/")}–${offer.promo_ends_on.split("-").reverse().join("/")})`:"";return new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(offer.regular_price_cents/100)+promo;})()}</td>
             <td>{isService ? "Atendimento próprio" : <>{included.length?<div style={{display:"grid",gap:6}}>{included.map(x=><div key={x.material_id}>
               <strong>{names.get(x.material_id)?.title??"Material indisponível"}</strong>
               <small>{x.release_mode==="after_payment"?"Após pagamento confirmado":x.release_date?"A partir de "+x.release_date.split("-").reverse().join("/"):"Data não definida"}</small>
