@@ -16,9 +16,11 @@ test("a conclusão exige documento da equipe em PDF ou Word visível ao cliente"
 test("a Torre mostra situação da entrega e bloqueia concluir sem documento",()=>{
  const page=read("app/torre/analises-fiscais/[id]/page.tsx");
  assert.match(page,/const deliveryReady=/);
- assert.match(page,/option\.code==="completed"&&!deliveryReady/);
+ assert.match(page,/const canComplete=stage.key==="delivery"/);
  assert.match(page,/entrega_obrigatoria:/);
- assert.match(page,/Disponibilizar este documento ao cliente/);
+ assert.match(page,/Disponibilizar entrega/);
+ assert.match(page,/name="visible_to_client" value="yes"/);
+ assert.match(page,/showDelivery&&/);
 });
 test("a Área do Cliente distingue documentos de entrega",()=>{
  const page=read("app/painel/analises-fiscais/[id]/page.tsx");
