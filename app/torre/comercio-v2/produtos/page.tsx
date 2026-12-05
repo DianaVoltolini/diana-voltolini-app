@@ -28,7 +28,7 @@ const errors:Record<string,string> = {
 export default async function ProductsV2({ searchParams }:{ searchParams:Promise<Query> }){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
-  const [p,a,m,e,encounters,links]=await Promise.all([
+  const [p,a,m,e,encounters,links,offersResult]=await Promise.all([
     db.from("commerce_v2_products").select("id,code,name,product_type,created_at").order("created_at",{ascending:false}).limit(500),
     db.from("commerce_v2_product_materials").select("product_id,material_id,release_mode,release_date").limit(5000),
     db.from("commerce_v2_materials").select("id,title,available_to_student").eq("is_archived",false).limit(5000),
