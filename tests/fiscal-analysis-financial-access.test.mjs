@@ -21,11 +21,11 @@ test("vínculo financeiro exige autenticação, e-mail confirmado e pagamento ef
  assert.match(code,/\.update\(\{user_id:user\.id/);
  assert.doesNotMatch(code,/reserve_fiscal_analysis_quote_order|blingRequest/);
 });
-test("cliente consegue conferir pagamentos e acessar atendimento vinculado",()=>{
+test("cliente abre apenas o histórico contratado, sem vinculação financeira na listagem",()=>{
  const code=read("app/painel/analises-fiscais/page.tsx");
- assert.match(code,/claimPaidFiscalAnalyses/);
- assert.match(code,/Verificar pagamento confirmado/);
- assert.match(code,/\/painel\/analises-fiscais\/"/); 
+ assert.match(code,/\.eq\("user_id",userId\)\.not\("paid_at","is",null\)/);
+ assert.match(code,/href=\{"\/painel\/analises-fiscais\/"\+item\.id\}/);
+ assert.doesNotMatch(code,/claimPaidFiscalAnalyses|Verificar pagamento confirmado/);
 });
 test("link antigo da Proposta redireciona ao site principal, mantendo a identidade do token",()=>{
  const code=read("app/proposta/analise-fiscal/[token]/page.tsx");

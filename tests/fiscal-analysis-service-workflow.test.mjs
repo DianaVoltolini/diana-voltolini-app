@@ -37,5 +37,5 @@ test("atendimento do cliente continua disponível; Torre prioriza entrega sem mu
  assert.match(admin,/updateFiscalServiceStatus/);
  assert.match(customer,/sendFiscalClientMessage/);
  assert.match(customer,/uploadFiscalClientFile/);
- assert.match(list,/Abrir atendimento/);
+ assert.match(list,/Ver histórico do atendimento/);
 });

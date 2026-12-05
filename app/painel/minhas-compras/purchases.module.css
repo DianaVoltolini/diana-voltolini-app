@@ -19,3 +19,11 @@
 .empty h2{font:700 21px Georgia,serif}
 .empty a{color:#8c670d;font-weight:800;text-decoration:none}
 @media(max-width:800px){.grid{grid-template-columns:1fr}.page{padding:23px 16px 56px}.card{min-height:0;padding:21px}}
+
+/* A listagem de Análises Fiscais reutiliza o mesmo cartão de Minhas Compras,
+   com área inteira clicável e navegação visível ao teclado. */
+.cardLink{display:block;min-width:0;text-decoration:none;color:inherit;border-radius:12px}
+.cardLink .card{height:100%;box-sizing:border-box;transition:border-color .15s ease,box-shadow .15s ease}
+.cardLink:hover .card{border-color:#c9a227;box-shadow:0 5px 16px rgba(16,32,51,.06)}
+.cardLink:focus-visible{outline:3px solid #c9a227;outline-offset:4px}
+.cardAction{font-weight:800;color:#89650a;font-size:13px}
