@@ -17,7 +17,7 @@ export default function TorreSidebar(){
   {item("/torre/comercio-v2/produtos","Meus Produtos")}
   {item("/torre/landings","Minhas Landpages")}
  </div>
- <div className={styles.group}><span className={styles.groupLabel}>ÁREA COMERCIAL</span>{item("/torre/comercio-v2","Visão geral",true)}{item("/torre/comercio-v2/paginas","Páginas de Vendas")}</div>
+ <div className={styles.group}><span className={styles.groupLabel}>ÁREA COMERCIAL · EM IMPLANTAÇÃO</span>{item("/torre/comercio-v2","Visão geral",true)}{item("/torre/comercio-v2/ofertas","Ofertas e Preços")}{item("/torre/comercio-v2/paginas","Páginas de Vendas")}</div>
  <div className={styles.group}><span className={styles.groupLabel}>AUDITORIA · ACOMPANHAMENTO</span>{item("/torre/auditoria","Visão geral e pendências")}{item("/torre/auditoria?filtro=concluidas","Concluídas")}</div>
  </nav>;
  return <aside className={styles.sidebar} data-ebook-chrome><div className={styles.desktop}>{navigation}</div><details className={styles.mobile}><summary>Menu administrativo</summary>{navigation}</details></aside>;
