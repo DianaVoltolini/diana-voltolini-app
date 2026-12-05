@@ -20,7 +20,6 @@ const money=(cents:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",curr
 const date=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short"}).format(new Date(value));
 const mail=(value:string)=>value.trim().toLowerCase();
 const checkoutProductCode="ANALISE-FISCAL-INDIVIDUAL";
-const uuid=/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i;
 function jsonMeta(data:unknown):Record<string,unknown>{
  return data&&typeof data==="object"&&!Array.isArray(data)?data as Record<string,unknown>:{};
 }
@@ -41,10 +40,7 @@ async function loadPendingAnalyses(uid:string,email:string){
   .eq("customer_email",email).eq("status","pending").eq("payment_provider","bling")
   .order("created_at",{ascending:false}).limit(100);
  if(ordersError)return {items:[],error:true};
- const candidates=(all??[] as PendingRow[]).filter(row=>{
-  const meta=jsonMeta(row.metadata);
-  return row.user_id===null||row.user_id===uid;
- }).filter(row=>{
+ const candidates=((all??[]) as PendingRow[]).filter(row=>row.user_id===null||row.user_id===uid).filter(row=>{
   const meta=jsonMeta(row.metadata);
   return typeof meta.fiscal_analysis_quote_id==="string"&&
    typeof meta.fiscal_analysis_quote_version==="number"&&
