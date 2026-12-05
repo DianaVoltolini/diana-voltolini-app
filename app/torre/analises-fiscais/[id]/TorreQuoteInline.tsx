@@ -17,7 +17,7 @@ export default function TorreQuoteInline({quotes,requestId,requestStatus,request
  const [selected,setSelected]=useState<string|null>(null);
  const [editing,setEditing]=useState(false);
  const quote=quotes.find(q=>q.id===selected);
- const canRevise=Boolean(quote&&quote.status==="sent"&&!quote.order_id&&!requestPaid&&requestStatus==="quote_sent"&&quotes[0]?.id===quote.id);
+ const canRevise=Boolean(quote&&quote.status==="sent"&&!quote.order_id&&!requestPaid&&requestStatus==="quote_sent"&&new Date(quote.valid_until).getTime()>Date.now()&&quotes[0]?.id===quote.id);
  const pdfHref=(id:string)=>"/torre/analises-fiscais/"+requestId+"/proposta/"+id;
  return <>
   <div className={css.tableScroll}><table className={css.table}>
@@ -61,7 +61,7 @@ export default function TorreQuoteInline({quotes,requestId,requestStatus,request
     <label>Observações<textarea name="notes" rows={4} maxLength={3000} defaultValue={quote.notes??""}/></label>
     <div className={css.actions}><button type="submit" className={css.button}>Salvar revisão como nova versão</button></div>
    </form>}
-   {!canRevise&&quote.status==="sent"&&!quote.order_id&&!requestPaid&&<p className={css.note}>Uma versão anterior ou a situação da solicitação não permite revisão neste momento.</p>}
+   {!canRevise&&quote.status==="sent"&&!quote.order_id&&!requestPaid&&<p className={css.note}>A edição está indisponível para esta versão, seja por vencimento, mudança de situação ou existência de versão mais recente.</p>}
   </div>}
  </>;
 }
