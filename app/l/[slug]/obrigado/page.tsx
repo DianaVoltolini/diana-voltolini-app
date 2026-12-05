@@ -1,5 +1,5 @@
 import {notFound} from "next/navigation";
-import {resolveLandingMaterial} from "@/lib/marketing/landing-material";
+import {resolveLandingCover,resolveLandingMaterial} from "@/lib/marketing/landing-material";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import Link from "next/link";
 import Image from "next/image";
@@ -18,12 +18,13 @@ export default async function Thanks({params,searchParams}:{params:Promise<{slug
  if(!delivery)notFound();
  const {data:signed,error}=await db.storage.from(delivery.bucket).createSignedUrl(delivery.path,600);
  if(error||!signed?.signedUrl)throw new Error("Não foi possível disponibilizar o material.");
- const {data:cover}=landing.cover_path?await db.storage.from("marketing-deliveries").createSignedUrl(landing.cover_path,600):{data:null};
+ const coverFile=await resolveLandingCover(db,landing);
+ const {data:cover}=coverFile?await db.storage.from(coverFile.bucket).createSignedUrl(coverFile.path,600):{data:null};
  return <main className={styles.page}>
   <section className={styles.card}>
    <p className={styles.kicker}>MATERIAL GRATUITO DISPONÍVEL</p>
    <h1>{landing.delivery_title}</h1>
-   {cover?.signedUrl&&<div className={styles.cover}>{landing.cover_path?.toLowerCase().endsWith(".pdf")?
+   {cover?.signedUrl&&<div className={styles.cover}>{coverFile?.path.toLowerCase().endsWith(".pdf")?
     <iframe title="Capa do material em PDF" src={cover.signedUrl+"#page=1&toolbar=0&navpanes=0&scrollbar=0"} loading="lazy"/>:
     <Image src={cover.signedUrl} alt={"Capa: "+landing.title} width={280} height={360} unoptimized/>}</div>}
    <p>Obrigada pelo seu interesse! Espero que este material ajude você a compreender melhor as mudanças fiscais e aplicá-las na sua rotina.</p>
