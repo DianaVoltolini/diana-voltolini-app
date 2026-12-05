@@ -10,7 +10,8 @@ const purchases=read("app/painel/minhas-compras/page.tsx");
 const css=read("app/painel/minhas-compras/purchases.module.css");
 test("etapa informações complementares só se destaca quando cliente precisa responder",()=>{
  assert.match(customer,/statusLabel.*awaiting_client:"Informações complementares"/);
- assert.match(customer,/const needsInfo=item.status==="awaiting_client"/);
+ assert.match(customer,/const initialPending=canReply&&!initialInfo&&!initialInfoError/);
+ assert.match(customer,/const needsInfo=initialPending\|\|item.status==="awaiting_client"/);
  assert.match(customer,/steps=\["Contratação","Pagamento","Análise","Informações complementares","Entrega","Avaliação"\]/);
  assert.match(customer,/Precisamos de informações complementares/);
  assert.match(customer,/sendFiscalClientMessage/);
