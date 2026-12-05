@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -33,14 +32,10 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
  if(consulta==="ativo")redirect("/painel/assinatura/gerenciar?consulta=ativo#cobrancas");
  if(cancelamento==="solicitado")redirect("/painel/assinatura/gerenciar?cancelamento=solicitado");
  const selected=entrega??"todos";
- const paidUntil=access.paidUntil?new Intl.DateTimeFormat("pt-BR", {timeZone:"America/Sao_Paulo"}).format(new Date(access.paidUntil)):null;
  return <ProductPage title="Fiscal na Prática" description="Análises fiscais, materiais e orientações para aplicar na rotina de faturamento.">
  <LegacyBillingLink/>
  <section className={styles.sections}>
-  {!access.subscriptionId?<ProductOffer eyebrow="FISCAL NA PRÁTICA · ASSINATURA MENSAL" headline="Informação fiscal que vira ação" lead="Acompanhe as mudanças que impactam notas fiscais, impostos e processos da empresa, com orientações aplicadas à rotina do faturamento." price={priceLabel} checkout="https://dianavoltolini.com.br/checkout/assinatura-fiscal" cta="Assinar Fiscal na Prática" features={["Uma análise prática aprofundada por semana","Alertas sobre mudanças fiscais relevantes","Checklists, roteiros e exemplos","Biblioteca exclusiva para assinantes","IBS, CBS, NF-e, ICMS e DIFAL","Material educativo aplicado ao faturamento"]}/>:<div className={styles.accessBar}>
-   <span>{!active?"Assinatura vencida":access.grace?"Acesso em carência":paidUntil?"Acesso até "+paidUntil:"Assinatura ativa"}</span>
-   <Link href="/painel/assinatura/gerenciar">{active?"Gerenciar assinatura":"Ver opções de reativação"}</Link>
-  </div>}
+  {!access.subscriptionId?<ProductOffer eyebrow="FISCAL NA PRÁTICA · ASSINATURA MENSAL" headline="Informação fiscal que vira ação" lead="Acompanhe as mudanças que impactam notas fiscais, impostos e processos da empresa, com orientações aplicadas à rotina do faturamento." price={priceLabel} checkout="https://dianavoltolini.com.br/checkout/assinatura-fiscal" cta="Assinar Fiscal na Prática" features={["Uma análise prática aprofundada por semana","Alertas sobre mudanças fiscais relevantes","Checklists, roteiros e exemplos","Biblioteca exclusiva para assinantes","IBS, CBS, NF-e, ICMS e DIFAL","Material educativo aplicado ao faturamento"]}/>:null}
  {articlesError?<p role="alert">Não foi possível carregar seus conteúdos.</p>:<FiscalLibrary initialDelivery={selected} articles={(articles??[]).filter(a=>active||a.visibility==="public")}/>}
  </section>
  </ProductPage>;
