@@ -27,14 +27,12 @@ test("materiais sem cursos e sem anexo novo são tratados corretamente",()=>{
  assert.match(sql,/alter column product_id drop not null/);
  assert.match(sql,/subject_code text not null default 'geral'/);
 });
-test("categoria filtra o acervo e a navegação mantém os atalhos nas áreas corretas",()=>{
+test("categoria permite filtro no acervo e Biblioteca reúne três atalhos",()=>{
  assert.match(list,/Todas as categorias/);
  assert.match(list,/item\.subject_code !== subject/);
  assert.match(main,/subjects=\{subjects\}/);
  assert.match(sidebar,/Meus Materiais/);
- assert.match(sidebar,/Produtos e Preços/);
- assert.doesNotMatch(sidebar,/Meus Produtos/);
- assert.match(sidebar,/ÁREA COMERCIAL/);
+ assert.match(sidebar,/Meus Produtos/);
  assert.match(sidebar,/Minhas Landpages/);
  assert.match(sql,/enable row level security/i);
  assert.match(sql,/revoke all .*anon,authenticated/i);
