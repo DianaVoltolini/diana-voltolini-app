@@ -49,7 +49,7 @@ async function leadCounts(db:ReturnType<typeof getSupabaseAdmin>,rows:LandingRow
 }
 
 export default async function Landings({searchParams}:{
- searchParams:Promise<{salvo?:string;erro?:string}>
+ searchParams:Promise<{salvo?:string;erro?:string;excluida?:string}>
 }){
  await requireAdmin();
  const q=await searchParams;
