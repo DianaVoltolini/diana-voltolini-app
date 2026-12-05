@@ -13,6 +13,7 @@ type Query = { produto?: string; salvo?: string; excluido?: string; restaurado?:
 const errors: Record<string, string> = {
   validacao: "Confira os dados informados.",
   arquivo: "Arquivo inválido ou maior que 25 MB.",
+  capa: "A capa deve ser PNG, JPG ou WebP e ter no máximo 5 MB.",
   produto: "Produto não encontrado ou indisponível.",
   material: "Material não encontrado ou vinculado a outro produto.",
   upload: "Não foi possível enviar o arquivo.",
