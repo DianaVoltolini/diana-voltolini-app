@@ -16,9 +16,9 @@ const catalogue = [
 ] as const;
 
 const stages = [
-  {name:"01 · Produtos",status:"Cadastros existentes",description:"Produtos V2 vinculados ao catálogo comercial. A ativação de vendas é conferida separadamente.",href:"/torre/comercio-v2/produtos"},
+  {name:"01 · Meus Produtos",status:"Cadastros existentes",description:"Produtos V2 vinculados ao catálogo comercial. A ativação de vendas é conferida separadamente.",href:"/torre/comercio-v2/produtos"},
   {name:"02 · Biblioteca de materiais",status:"Entrega integrada em produtos selecionados",description:"Materiais privados e programação por produto, com acesso conforme compra confirmada.",href:"/torre/biblioteca/materiais"},
-  {name:"03 · Produtos e preços",status:"Cadastro integrado",description:"Cadastre preço normal e promocional junto ao produto; produtos conectados usam o valor vigente no site e no checkout.",href:"/torre/comercio-v2/produtos"},
+  {name:"03 · Preços no cadastro do produto",status:"Cadastro integrado",description:"Cadastre preço normal e promocional junto ao produto; produtos conectados usam o valor vigente no site e no checkout.",href:"/torre/comercio-v2/produtos"},
   {name:"04 · Páginas de vendas",status:"Publicação V2 controlada",description:"Páginas V2 não substituem automaticamente as páginas públicas já utilizadas nas vendas.",href:"/torre/comercio-v2/paginas"},
   {name:"05 · Checkout",status:"Checkout atual em funcionamento",description:"Encontro e e-book utilizam o checkout central. Os demais produtos ainda dependem de liberação específica.",href:null},
   {name:"06 · Entregas",status:"Em operação para produtos selecionados",description:"E-book e Encontro possuem acesso por pedido pago; materiais futuros seguem a programação.",href:null},

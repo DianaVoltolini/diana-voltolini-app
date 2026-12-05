@@ -47,10 +47,10 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
   const available = (catalog?.data ?? []).filter(material => !material.is_archived && !linkedIds.has(material.id));
 
   return <main className={css.page}>
-    <header className={css.header}><div><p className={css.eyebrow}>TORRE · ÁREA COMERCIAL · PRODUTOS</p>
+    <header className={css.header}><div><p className={css.eyebrow}>TORRE · BIBLIOTECA · MEUS PRODUTOS</p>
       <h1 className={css.title}>{product?"Editar produto":"Cadastrar Produto"}</h1>
-      <p className={css.subtitle}>Organize os dados do produto e escolha os arquivos da Biblioteca que fazem parte dele.</p>
-    </div><Link className={css.secondary} href="/torre/comercio-v2/produtos">Voltar aos produtos</Link></header>
+      <p className={css.subtitle}>Organize os dados, preços e materiais do produto em um só cadastro.</p>
+    </div><Link className={css.secondary} href="/torre/comercio-v2/produtos">Voltar a Meus Produtos</Link></header>
     {q.erro&&<p role="alert" className={css.error}>{messages[q.erro]??"Não foi possível salvar o produto."}</p>}
     {result?.error&&<p role="alert" className={css.error}>Falha ao consultar o produto. Nenhuma alteração foi realizada.</p>}
     {q.editar&&!product&&!result?.error&&<p className={css.error}>Produto não encontrado. Nenhuma alteração foi realizada.</p>}
@@ -66,20 +66,22 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         </div>
         <label>Descrição<textarea name="description" rows={5} maxLength={8000} defaultValue={product?.description??""}/></label>
         <label>Descrição da entrega<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""}/></label>
-        <h2>Preço e promoção</h2>
-        <div className={css.formRowTriple}>
-          <label>Preço normal (R$)<input name="regular_price" inputMode="decimal" placeholder="297,00" defaultValue={priceText(offer?.regular_price_cents)}/></label>
-          <label>Preço promocional (R$)<input name="promotional_price" inputMode="decimal" placeholder="97,00" defaultValue={priceText(offer?.promotional_price_cents)}/></label>
+        <h2>Preços e ofertas</h2>
+        <div className={css.formRowBalanced}>
+          <label>Preço normal (R$)<input name="regular_price" inputMode="decimal" placeholder="0,00" defaultValue={priceText(offer?.regular_price_cents)}/></label>
+          <label>Preço promocional (R$)<input name="promotional_price" inputMode="decimal" placeholder="0,00" defaultValue={priceText(offer?.promotional_price_cents)}/></label>
+        </div>
+        <div className={css.formRowBalanced}>
           <label>Início da promoção<input type="date" name="promo_starts_on" defaultValue={offer?.promo_starts_on??""}/></label>
           <label>Fim da promoção<input type="date" name="promo_ends_on" defaultValue={offer?.promo_ends_on??""}/></label>
         </div>
-        <p className={css.note}>Os preços e as datas ficam no cadastro do produto. Quando o produto já estiver conectado às vendas, o preço vigente será usado na página pública e no checkout. Deixe todos os campos vazios para cadastrar sem configurar preço.</p>
+        <p className={css.note}>Os preços e as datas ficam no cadastro do produto. Quando o produto já estiver conectado às vendas, o preço vigente será usado na página pública e no checkout. Para um produto sem preço cadastrado, deixe todos os campos vazios.</p>
         {offerResult?.error&&<p role="alert" className={css.error}>Não foi possível consultar o preço cadastrado.</p>}
         {offerResult?.data&&offerResult.data.length>1&&<p role="alert" className={css.error}>Há mais de um preço vinculado a este produto. O cadastro precisa ser revisado antes de alterar valores.</p>}
 
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
-        <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem modifica o checkout.</p>
-        <div className={css.actions}><button type="submit">Salvar produto e preços</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
+        <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem habilita o checkout automaticamente.</p>
+        <div className={css.actions}><button type="submit">Salvar produto</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
       </form>
       {offer&&<section className={css.section}><h2>Histórico de preços</h2>
         {historyResult?.error?<p className={css.error}>Não foi possível consultar o histórico.</p>:
