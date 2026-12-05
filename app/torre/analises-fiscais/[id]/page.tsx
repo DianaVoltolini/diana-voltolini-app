@@ -119,13 +119,13 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
     {stage.key==="expired"&&<p className={css.note}>Oportunidade encerrada comercialmente por vencimento, sem cancelar ou apagar o cadastro. O futuro contato comercial está registrado na Auditoria.</p>}
     {stage.key==="approved"&&<p className={css.note}>Consulte a cobrança existente no Bling e aguarde a conciliação. A aprovação não autoriza entrega antes do pagamento.</p>}
     {showDelivery&&<div className={css.form}>
-     {<form action={uploadFiscalAdminFile} className={css.form} encType="multipart/form-data">
+     <form action={uploadFiscalAdminFile} className={css.form} encType="multipart/form-data">
       <input type="hidden" name="request_id" value={request.id}/>
       <label>Documento final da análise (PDF ou Word)<input type="file" name="document" accept=".pdf,.docx" required/></label>
       <input type="hidden" name="visible_to_client" value="yes"/>
       <p className={css.note}>Até 15 MB. O documento será disponibilizado ao cliente. Nenhuma cobrança é gerada.</p>
       <div className={css.actions}><button className={css.button} type="submit">{deliveryReady?"Adicionar documento de entrega":"Disponibilizar entrega"}</button></div>
-     </form>}
+     </form>
      {deliveryReady&&<p className={css.message}>Documento final já disponível ao cliente.</p>}
      {request.status==="paid"&&<form action={updateFiscalServiceStatus} className={css.actions}>
       <input type="hidden" name="request_id" value={request.id}/>
