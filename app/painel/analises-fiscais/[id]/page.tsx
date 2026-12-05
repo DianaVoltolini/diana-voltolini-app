@@ -4,84 +4,179 @@ import {notFound} from "next/navigation";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {getFiscalClientRequest} from "@/lib/fiscal/analysis-service";
 import {sendFiscalClientMessage,uploadFiscalClientFile} from "@/app/torre/analises-fiscais/service-actions";
-import css from "../../../torre/comercio-v2/commercial.module.css";
+import {submitFiscalAnalysisFeedback} from "../feedback-action";
 import {FiscalContractScope} from "../FiscalContractScope";
-export const metadata:Metadata={title:"Meu atendimento fiscal | Diana Voltolini",robots:{index:false,follow:false}};
+import styles from "./service.module.css";
+
+export const metadata:Metadata={title:"Análise Fiscal Individual | Diana Voltolini",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
-const statusLabel:Record<string,string>={paid:"Pagamento confirmado",in_progress:"Em análise",awaiting_client:"Aguardando informações",completed:"Concluído",cancelled:"Cancelado"};
+const statusLabel:Record<string,string>={paid:"Pagamento confirmado",in_progress:"Em análise",awaiting_client:"Informações complementares",completed:"Concluída",cancelled:"Cancelada"};
 const date=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(value));
-type Props={params:Promise<{id:string}>;searchParams:Promise<{erro?:string;mensagem?:string;arquivo?:string}>};
+const money=(cents:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
+const steps=["Contratação","Pagamento","Análise","Informações complementares","Entrega","Avaliação"];
+const deliveryTypes=["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+type Props={params:Promise<{id:string}>;searchParams:Promise<{erro?:string;mensagem?:string;arquivo?:string;avaliacao?:string}>};
+type Attachment={id:string;original_filename:string;size_bytes:number;created_at:string;uploaded_by_role:string;media_type:string};
+type Message={id:string;sender_role:string;body:string;created_at:string};
+type Review={rating:number;comment:string;allow_publication:boolean;created_at:string};
 export default async function FiscalClientService({params,searchParams}:Props){
- const {id}=await params,{erro,mensagem,arquivo}=await searchParams;
+ const {id}=await params,{erro,mensagem,arquivo,avaliacao}=await searchParams;
  const found=await getFiscalClientRequest(id);
  if(!found)notFound();
  const db=getSupabaseAdmin();
- const [{data:messages,error:messageError},{data:files,error:fileError},{data:quotes,error:quoteError}]=await Promise.all([
+ const [{data:messages,error:messageError},{data:files,error:fileError},{data:quotes,error:quoteError},{data:feedback,error:feedbackError}]=await Promise.all([
   db.from("fiscal_analysis_messages").select("id,sender_role,body,created_at").eq("request_id",id).eq("visible_to_client",true).order("created_at",{ascending:true}).limit(200),
   db.from("fiscal_analysis_attachments").select("id,original_filename,size_bytes,created_at,uploaded_by_role,media_type").eq("request_id",id).eq("visible_to_client",true).order("created_at",{ascending:false}).limit(100),
-  db.from("fiscal_analysis_quotes").select("id,version,scope,notes,amount_cents,delivery_business_days,status,order_id").eq("request_id",id).in("status",["accepted","sent"]).not("order_id","is",null).order("version",{ascending:false}).limit(5)
+  db.from("fiscal_analysis_quotes").select("id,version,scope,notes,amount_cents,delivery_business_days,status,order_id").eq("request_id",id).in("status",["accepted","sent"]).not("order_id","is",null).order("version",{ascending:false}).limit(5),
+  db.from("fiscal_analysis_feedback").select("rating,comment,allow_publication,created_at").eq("request_id",id).eq("user_id",found.uid).maybeSingle()
  ]);
  const item=found.request;
  const contractedQuote=quotes?.find(q=>q.status==="accepted")??quotes?.[0]??null;
- const money=(cents:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
  const canReply=["paid","in_progress","awaiting_client"].includes(item.status);
+ const completed=item.status==="completed";
+ const needsInfo=item.status==="awaiting_client";
+ const deliveries=(files??[] as Attachment[]).filter(x=>x.uploaded_by_role==="admin"&&deliveryTypes.includes(x.media_type));
+ const extras=(files??[] as Attachment[]).filter(x=>!(x.uploaded_by_role==="admin"&&deliveryTypes.includes(x.media_type)));
+ const delivered=deliveries.length>0;
+ const current=completed?feedback?6:5:delivered?4:needsInfo?3:2;
+ const explanation=completed?delivered?"Sua análise foi concluída e está disponível para consulta e download.":"Serviço concluído. Consulte os documentos compartilhados.":
+   needsInfo?"Precisamos de informações complementares para continuar a análise. Consulte a mensagem da equipe e envie sua resposta ou documentos abaixo.":
+   delivered?"A análise foi disponibilizada. Você pode consultar o documento na seção de entrega.":
+   "Sua análise está sendo preparada. Se precisarmos de informações adicionais, você verá a solicitação nesta página.";
  const errors:Record<string,string>={
-  mensagem:"Verifique a mensagem (até 10.000 caracteres).",salvar_mensagem:"Não foi possível enviar a mensagem.",
-  arquivo:"Escolha um documento de até 15 MB.",tipo:"Use PDF, Word (.docx), JPG ou PNG.",
-  storage:"Não foi possível salvar o arquivo.",salvar_arquivo:"Não foi possível registrar o arquivo.",
+  mensagem:"Confira a mensagem antes de enviar.",salvar_mensagem:"Não foi possível enviar a mensagem.",
+  arquivo:"Selecione um documento de até 15 MB.",tipo:"Use PDF, Word, JPG ou PNG.",
+  storage:"Não foi possível armazenar o arquivo.",salvar_arquivo:"Não foi possível registrar o arquivo.",
   situacao:"Este atendimento não permite novas mensagens ou arquivos."
  };
- return <main className={css.page}>
-  <header className={css.header}><div><p className={css.eyebrow}>ÁREA DO CLIENTE · ANÁLISE FISCAL INDIVIDUAL</p>
-   <h1 className={css.title}>Atendimento {item.protocol??id.slice(0,8)}</h1>
-   <p className={css.subtitle}>Acompanhe sua análise, responda às mensagens e acesse os documentos compartilhados.</p>
-  </div><Link href="/painel/analises-fiscais" className={css.secondary}>Meus atendimentos</Link></header>
-  {(mensagem==="1"||arquivo==="1")&&<p className={css.message} role="status">Informação registrada com sucesso.</p>}
-  {erro&&<p className={css.error} role="alert">{errors[erro]??"Não foi possível concluir a operação."}</p>}
-  <div className={css.grid}>
-   <section className={css.section}><h2>Situação</h2><p className={css.status}>{statusLabel[item.status]??item.status}</p><p className={css.note}>Solicitada em {date(item.created_at)}</p></section>
-   <section className={css.section}><h2>Serviço contratado</h2>
-    {quoteError?<p className={css.error}>Não foi possível consultar o escopo da Proposta.</p>:
-     !contractedQuote?<p className={css.note}>Escopo indisponível. Consulte o atendimento para confirmar sua contratação.</p>:
-     <>
-      <p><strong>Valor contratado:</strong> {money(contractedQuote.amount_cents)}</p>
-      <p><strong>Prazo de entrega previsto na Proposta:</strong> {contractedQuote.delivery_business_days} dias úteis</p>
-      <h3>Escopo da análise</h3>
-      <FiscalContractScope scope={contractedQuote.scope}/>
-      {contractedQuote.notes&&<div style={{marginTop:18}}><h3>Observações da Proposta</h3><FiscalContractScope scope={contractedQuote.notes}/></div>}
-     </>}
-   </section>
-  </div>
-  <details className={css.section}>
-   <summary style={{cursor:"pointer",fontWeight:700}}>Consultar minha dúvida original</summary>
-   <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",marginTop:14}}>{item.question}</p>
+ const feedbackErrors:Record<string,string>={
+  validacao:"Escolha uma nota de 1 a 5 e escreva um comentário com pelo menos 10 caracteres.",
+  existente:"Sua avaliação já foi registrada.",
+  erro:"Não foi possível salvar sua avaliação. Tente novamente.",
+  indisponivel:"A avaliação fica disponível após a conclusão do serviço."
+ };
+ return <main className={styles.page}><div className={styles.container}>
+  <header className={styles.head}>
+   <div><p className={styles.eyebrow}>ÁREA DO CLIENTE · SERVIÇOS</p>
+    <h1 className={styles.title}>Análise Fiscal Individual</h1>
+    <p className={styles.protocol}>{item.protocol??id.slice(0,8)}</p>
+   </div>
+   <Link className={styles.back} href="/painel/analises-fiscais">Meus atendimentos</Link>
+  </header>
+  {(mensagem==="1"||arquivo==="1")&&<div className={styles.success} role="status">Informação enviada com sucesso.</div>}
+  {erro&&<div className={styles.error} role="alert">{errors[erro]??"Não foi possível concluir a operação."}</div>}
+  {avaliacao==="obrigada"&&<div className={styles.success} role="status">Obrigado pela avaliação. Sua autorização de divulgação foi registrada conforme sua escolha.</div>}
+  {avaliacao&&feedbackErrors[avaliacao]&&<div className={styles.error} role="alert">{feedbackErrors[avaliacao]}</div>}
+
+  <section className={styles.panel} aria-label="Andamento do serviço">
+   <div className={styles.statusHead}><h2>Andamento do serviço</h2>
+    <span className={styles.status+" "+(needsInfo?styles.statusAttention:"")}>{statusLabel[item.status]??"Em acompanhamento"}</span>
+   </div>
+   <div className={styles.steps}>
+    {steps.map((step,index)=>{
+     const done=index===3?!needsInfo&&index<current:index<current;
+     const active=index===current;
+     return <div className={styles.step} key={step}>
+      <div className={styles.bar+" "+(done?styles.done:active?styles.current:"")}/>
+      {step}
+     </div>;
+    })}
+   </div>
+   <p className={styles.lead}>{explanation}</p>
+  </section>
+
+  {needsInfo&&<section className={styles.notice} role="status">
+   <strong>Precisamos de informações complementares</strong>
+   <p>Verifique a mensagem da equipe e utilize o formulário abaixo. O atendimento poderá continuar após o recebimento das informações.</p>
+  </section>}
+
+  <section className={styles.panel}>
+   <div className={styles.sectionHead}><h2>Entrega da análise</h2>
+    <span className={styles.soft}>{delivered?"Documento disponível":"Aguardando entrega"}</span>
+   </div>
+   {fileError?<p className={styles.muted}>Não foi possível consultar os documentos.</p>:
+    !delivered?<p className={styles.muted}>O relatório técnico será disponibilizado aqui quando a análise estiver pronta.</p>:
+    <ul className={styles.list}>{deliveries.map(file=><li className={styles.fileRow} key={file.id}>
+     <div><a href={"/api/fiscal-analysis/files/"+file.id}>{file.original_filename}</a>
+      <span className={styles.meta}>{date(file.created_at)} · {Math.ceil(file.size_bytes/1024)} KB</span></div>
+     <a className={styles.secondary} href={"/api/fiscal-analysis/files/"+file.id}>Abrir documento</a>
+    </li>)}</ul>}
+  </section>
+
+  <details className={styles.details}>
+   <summary>O que foi contratado</summary>
+   <div className={styles.detailsContent}>
+    {quoteError?<p className={styles.muted}>Não foi possível consultar o escopo contratado.</p>:
+     !contractedQuote?<p className={styles.muted}>Consulte o atendimento para confirmar o escopo.</p>:
+     <div>
+      <p className={styles.small}><strong>Valor:</strong> {money(contractedQuote.amount_cents)} · <strong>Prazo previsto na Proposta:</strong> {contractedQuote.delivery_business_days} dias úteis</p>
+      <h3>Escopo da análise</h3><FiscalContractScope scope={contractedQuote.scope}/>
+      {contractedQuote.notes&&<><h3>Observações</h3><FiscalContractScope scope={contractedQuote.notes}/></>}
+     </div>}
+   </div>
   </details>
-  <section className={css.section}><h2>Mensagens do atendimento</h2>
-   {messageError?<p className={css.error}>Não foi possível carregar as mensagens.</p>:
-    !messages?.length?<p className={css.note}>Nenhuma mensagem registrada.</p>:
-    <ul>{messages.map(m=><li key={m.id} style={{marginBottom:14}}>
+  <details className={styles.details}><summary>Minha dúvida inicial</summary><div className={styles.detailsContent}>
+   <p className={styles.muted} style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{item.question}</p>
+  </div></details>
+
+  <section className={styles.panel} id="informacoes-complementares">
+   <div className={styles.sectionHead}><h2>Mensagens e informações complementares</h2>
+    {needsInfo&&<span className={styles.status+" "+styles.statusAttention}>Sua resposta é necessária</span>}
+   </div>
+   {messageError?<p className={styles.muted}>Não foi possível consultar as mensagens.</p>:
+    !messages?.length?<p className={styles.muted}>Nenhuma mensagem registrada até o momento.</p>:
+    <div>{(messages as Message[]).map(m=><div className={styles.message} key={m.id}>
      <strong>{m.sender_role==="admin"?"Equipe Diana Voltolini":"Você"} · {date(m.created_at)}</strong>
-     <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{m.body}</p>
-    </li>)}</ul>}
-   {canReply&&<form action={sendFiscalClientMessage} className={css.form}>
+     <p>{m.body}</p>
+    </div>)}</div>}
+   {canReply&&<form action={sendFiscalClientMessage} className={styles.form}>
     <input type="hidden" name="request_id" value={id}/>
-    <label>Sua resposta<textarea name="body" rows={4} maxLength={10000} required placeholder="Escreva sua dúvida ou as informações solicitadas."/></label>
-    <div className={css.actions}><button type="submit" className={css.button}>Enviar mensagem</button></div>
+    <label>{needsInfo?"Enviar informações solicitadas":"Enviar mensagem"}
+     <textarea name="body" rows={4} maxLength={10000} required placeholder="Descreva as informações solicitadas ou sua dúvida."/></label>
+    <div><button className={styles.primary} type="submit">Enviar mensagem</button></div>
    </form>}
-  </section>
-  <section className={css.section}><h2>Documentos e entrega da análise</h2>
-   {fileError?<p className={css.error}>Não foi possível carregar os documentos.</p>:
-    !files?.length?<p className={css.note}>Nenhum documento disponível no momento.</p>:
-    <ul>{files.map(file=><li key={file.id} style={{marginBottom:10}}>
-     <a className={css.link} href={"/api/fiscal-analysis/files/"+file.id}>{file.original_filename}</a> · {Math.ceil(file.size_bytes/1024)} KB · {date(file.created_at)} {file.uploaded_by_role==="admin"&&["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(file.media_type)?<strong> · Documento da equipe</strong>:null}
-    </li>)}</ul>}
-   {canReply&&<form action={uploadFiscalClientFile} className={css.form} encType="multipart/form-data">
+   {canReply&&<form action={uploadFiscalClientFile} className={styles.form} encType="multipart/form-data">
     <input type="hidden" name="request_id" value={id}/>
-    <label>Enviar documento complementar<input type="file" name="document" accept=".pdf,.docx,.jpg,.jpeg,.png" required/></label>
-    <p className={css.note}>PDF, Word (.docx), JPG ou PNG; tamanho máximo de 15 MB. O arquivo ficará disponível para a equipe responsável.</p>
-    <div className={css.actions}><button type="submit" className={css.button}>Enviar documento</button></div>
+    <label>Anexar documento complementar<input type="file" name="document" accept=".pdf,.docx,.jpg,.jpeg,.png" required/></label>
+    <p className={styles.small}>PDF, Word, JPG ou PNG · até 15 MB.</p>
+    <div><button className={styles.secondary} type="submit">Enviar documento</button></div>
    </form>}
+   {extras.length>0&&<details style={{marginTop:22}}><summary className={styles.small}>Ver outros documentos ({extras.length})</summary>
+    <ul className={styles.list}>{extras.map(file=><li className={styles.fileRow} key={file.id}><div>
+     <a href={"/api/fiscal-analysis/files/"+file.id}>{file.original_filename}</a>
+     <span className={styles.meta}>{date(file.created_at)}</span></div></li>)}</ul>
+   </details>}
   </section>
-  {item.status==="completed"&&<p className={css.note}>Atendimento concluído. A análise entregue e os documentos compartilhados permanecem disponíveis para consulta nesta área restrita.</p>}
- </main>;
+
+  {completed&&<section className={styles.panel} id="avaliacao">
+   <h2>Avaliação do atendimento</h2>
+   <p className={styles.muted}>Sua opinião ajuda a aprimorar o serviço. A avaliação é privada; a divulgação como depoimento só poderá ocorrer com sua autorização.</p>
+   {feedbackError?<p className={styles.error}>Não foi possível consultar a avaliação neste momento.</p>:
+    feedback?<div className={styles.feedbackSubmitted}>
+     <strong>Avaliação registrada · {feedback.rating} de 5</strong>
+     <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{(feedback as Review).comment}</p>
+     <p className={styles.small}>{feedback.allow_publication?"Autorização para divulgação registrada; a publicação depende de revisão.":"Depoimento privado, sem autorização de publicação."}</p>
+    </div>:
+    <form action={submitFiscalAnalysisFeedback} className={styles.form}>
+     <input type="hidden" name="request_id" value={id}/>
+     <label>Como você avalia o atendimento?
+      <select name="rating" defaultValue="" required>
+       <option value="" disabled>Selecione uma nota</option>
+       <option value="5">5 — Excelente</option><option value="4">4 — Muito bom</option>
+       <option value="3">3 — Bom</option><option value="2">2 — Poderia melhorar</option><option value="1">1 — Insatisfatório</option>
+      </select>
+     </label>
+     <label>Conte como foi sua experiência
+      <textarea name="comment" rows={4} required minLength={10} maxLength={2000} placeholder="O que foi útil e o que podemos melhorar?"/>
+     </label>
+     <label className={styles.check}><input type="checkbox" name="allow_publication" value="yes"/>
+      Autorizo a utilização do meu comentário como depoimento em materiais de divulgação da Diana Voltolini. A avaliação não será publicada automaticamente.
+     </label>
+     <label className={styles.check}><input type="checkbox" name="allow_name_publication" value="yes"/>
+      Caso eu tenha autorizado a divulgação, também autorizo a identificação pelo meu nome.
+     </label>
+     <div><button className={styles.primary} type="submit">Enviar avaliação</button></div>
+    </form>}
+  </section>}
+ </div></main>;
 }

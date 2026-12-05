@@ -10,7 +10,8 @@ test("Minhas Compras inclui Análises Fiscais pagas apenas da conta autenticada"
  assert.match(purchases,/db\.from\("fiscal_analysis_requests"\)/);
  assert.match(purchases,/\.eq\("user_id",userId\)\.not\("paid_at","is",null\)/);
  assert.match(purchases,/\.map\(item=>\(\{/);
- assert.match(purchases,/Análise Fiscal Individual — /);
+ assert.match(purchases,/name:"Análise Fiscal Individual"/);
+ assert.match(purchases,/reference:item.protocol/);
  assert.match(purchases,/\/painel\/analises-fiscais\/\x22\+item\.id/);
  assert.match(purchases,/Acompanhar análise/);
 });
@@ -22,7 +23,7 @@ test("Detalhe exibe o escopo da Proposta efetivamente contratada, preservando pe
  assert.match(service,/contractedQuote\.amount_cents/);
  assert.match(service,/contractedQuote\.delivery_business_days/);
  assert.match(service,/contractedQuote\.notes/);
- assert.match(service,/Consultar minha dúvida original/);
+ assert.match(service,/Minha dúvida inicial/);
 });
 test("Escopo apresenta negritos e lista sem HTML não confiável",()=>{
  assert.match(scope,/textWithBold/);
