@@ -34,14 +34,14 @@ export async function saveCommerceV2Product(form: FormData) {
   const regularText=read(form,"regular_price",30), promoText=read(form,"promotional_price",30);
   const promoStart=read(form,"promo_starts_on",10), promoEnd=read(form,"promo_ends_on",10);
   const moneyToCents=(value:string):number|null=>{
-    const normalized=value.replace(/\\s/g,"").replace(",",".");
-    if(!/^(0|[1-9]\\d{0,7})(\\.\\d{1,2})?$/.test(normalized)) return null;
+    const normalized=value.replace(/\s/g,"").replace(",",".");
+    if(!/^(0|[1-9]\d{0,7})(\.\d{1,2})?$/.test(normalized)) return null;
     const [whole,fraction=""]=normalized.split(".");
     const cents=Number(whole)*100+Number(fraction.padEnd(2,"0"));
     return Number.isSafeInteger(cents)&&cents>0&&cents<=1000000000?cents:null;
   };
   const validDate=(value:string)=>{
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const [y,m,d]=value.split("-").map(Number),check=new Date(Date.UTC(y,m-1,d));
     return check.getUTCFullYear()===y&&check.getUTCMonth()===m-1&&check.getUTCDate()===d;
   };
