@@ -57,6 +57,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
  ]);
  if(!req.data)notFound();
  const request=req.data as Request;
+ const {data:initialInfo,error:initialInfoError}=await db.from("fiscal_analysis_complementary").select("city,uf,tax_regime,details,created_at").eq("request_id",id).maybeSingle();
  const quoteList=(quotes.data??[]) as Quote[];
  const latest=quoteList[0]??null;
  const deliveryReady=Boolean(!files.error&&(files.data as Attachment[]|null)?.some(f=>f.uploaded_by_role==="admin"&&f.visible_to_client&&deliveryMime.includes(f.media_type)));
@@ -66,7 +67,8 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
  const canSend=Boolean(draft&&process.env.FISCAL_ANALYSIS_QUOTE_EMAIL_ENABLED!=="0"&&fiscalQuoteTokenReady()&&process.env.SMTP_HOST&&process.env.SMTP_USER&&process.env.SMTP_PASS);
  const showDraft=stage.key==="received"||stage.key==="draft";
  const whatsapp=stage.key==="sent"&&latest?.status==="sent"&&latest.email_sent_at&&request.preferred_contact==="whatsapp"?whatsappQuoteUrl(request.customer_phone,request.customer_name,request.protocol??request.id.slice(0,8),quoteUrl(latest.id,latest.version)):null;
- const showDelivery=["paid","delivery"].includes(stage.key);
+ const initialPending=Boolean(request.paid_at&&!deliveryReady&&["paid","in_progress","awaiting_client"].includes(request.status)&&!initialInfo);
+ const showDelivery=!initialPending&&!initialInfoError&&["paid","delivery"].includes(stage.key);
  const canComplete=stage.key==="delivery"&&["in_progress","awaiting_client"].includes(request.status);
  return <main className={css.page}>
   <header className={css.header}>
@@ -82,7 +84,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
   {query.erro&&<p className={css.error} role="alert">{errors[query.erro]??"Não foi possível concluir."}</p>}
   <section className={ui.stage} aria-label="Próxima etapa da análise">
    <div className={ui.stageHeader}>
-    <div><p className={ui.stageKicker}>Situação atual</p><h2 className={ui.stageTitle}>{stage.title}</h2></div>
+    <div><p className={ui.stageKicker}>Situação atual</p><h2 className={ui.stageTitle}>{initialPending?"Aguardando informações complementares":stage.title}</h2></div>
     <span className={ui.stageBadge}>{fiscalRequestLabel(request.status)}</span>
    </div>
    <div className={ui.progress} aria-label="Etapas do serviço">
@@ -93,8 +95,10 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
    </div>
    <div className={ui.next}>
     <p className={ui.nextLabel}>PRÓXIMA ETAPA</p>
-    <h3 className={ui.nextTitle}>{stage.next}</h3>
-    <p className={ui.nextText}>{stage.description}</p>
+    <h3 className={ui.nextTitle}>{initialPending?"Aguardar formulário do cliente":stage.next}</h3>
+    <p className={ui.nextText}>{initialPending?"O formulário está disponível na Área do Cliente após o pagamento.":stage.description}</p>
+    {initialInfoError&&<p className={css.error}>Não foi possível consultar as informações complementares.</p>}
+    {initialInfo&&<div className={css.form}><h3>Informações recebidas do cliente</h3><p><strong>Cidade/UF:</strong> {initialInfo.city}/{initialInfo.uf} · <strong>Regime:</strong> {initialInfo.tax_regime}</p><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{initialInfo.details}</p></div>}
 
     {showDraft&&canDraft&&<div id="preparar-proposta" className={css.form}>
      <form action={saveFiscalAnalysisQuoteDraft} className={css.form}>
