@@ -13,6 +13,7 @@ type LandingRow={
  status:string;
  created_at:string;
  file_path:string|null;
+ material_id:string|null;
 };
 
 const formatDate=(value:string)=>new Intl.DateTimeFormat("pt-BR",{
@@ -54,7 +55,7 @@ export default async function Landings({searchParams}:{
  const q=await searchParams;
  const db=getSupabaseAdmin();
  const {data,error}=await db.from("marketing_landings")
-  .select("id,campaign_name,title,slug,status,file_path,created_at")
+  .select("id,campaign_name,title,slug,status,file_path,material_id,created_at")
   .order("created_at",{ascending:false}).limit(100);
  const rows=(data??[]) as LandingRow[];
  const counts=error?new Map<string,number|null>():await leadCounts(db,rows);
@@ -143,7 +144,7 @@ export default async function Landings({searchParams}:{
         : "/torre/modelos-email/editor?landing_id="+encodeURIComponent(row.id)}>
         {templatesByLanding.has(row.id)?"Modelo de e-mail":"Configurar e-mail"}
        </Link>}
-      {row.file_path&&<a href={"/torre/landings/download/"+row.id}>Baixar PDF</a>}
+      {(row.file_path||row.material_id)&&<a href={"/torre/landings/download/"+row.id}>Baixar PDF</a>}
       {isPublished&&<a href={url} target="_blank" rel="noopener noreferrer">Abrir página ↗</a>}
      </nav>
     </article>;

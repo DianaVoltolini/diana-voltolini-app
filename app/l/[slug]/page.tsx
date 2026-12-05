@@ -1,6 +1,7 @@
 import {notFound} from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import {resolveLandingMaterial} from "@/lib/marketing/landing-material";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {captureLead} from "@/app/torre/landings/actions";
 import styles from "./page.module.css";
@@ -10,8 +11,8 @@ export const dynamic="force-dynamic";
 export default async function Landing({params,searchParams}:{params:Promise<{slug:string}>;searchParams:Promise<{erro?:string}>}){
  const {slug}=await params,{erro}=await searchParams;
  const db=getSupabaseAdmin();
- const {data}=await db.from("marketing_landings").select("title,campaign_name,summary,eyebrow,button_text,status,file_path,cover_path,benefit_1,benefit_2,benefit_3,button_helper").eq("slug",slug).eq("status","published").maybeSingle();
- if(!data?.file_path)notFound();
+ const {data}=await db.from("marketing_landings").select("title,campaign_name,summary,eyebrow,button_text,status,file_path,material_id,cover_path,benefit_1,benefit_2,benefit_3,button_helper").eq("slug",slug).eq("status","published").maybeSingle();
+ if(!data||!await resolveLandingMaterial(db,data))notFound();
  const {data:cover}=data.cover_path?await db.storage.from("marketing-deliveries").createSignedUrl(data.cover_path,3600):{data:null};
  const benefits=[data.benefit_1,data.benefit_2,data.benefit_3].filter(Boolean) as string[];
  return <main className={styles.page}>

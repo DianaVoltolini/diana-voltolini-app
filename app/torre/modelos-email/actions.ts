@@ -2,6 +2,7 @@
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
 import {requireAdmin} from "@/lib/auth/require-admin";
+import {resolveLandingMaterial} from "@/lib/marketing/landing-material";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 const value=(f:FormData,k:string,max:number)=>String(f.get(k)||"").trim().slice(0,max);
 export type EmailTemplateSaveState={status:"idle"|"error"|"success";message:string;savedId?:string};
@@ -92,11 +93,11 @@ export async function saveEmailTemplate(_previous:EmailTemplateSaveState=EMAIL_S
   if(landing_id&&audience_kind==="leads"&&auto_enabled&&f.get("active")==="yes"
      &&kind==="manual"&&!interest){
     const {data:landingToPublish,error:landingError}=await db.from("marketing_landings")
-      .select("id,status,file_path,slug").eq("id",landing_id).maybeSingle();
+      .select("id,status,file_path,material_id,slug").eq("id",landing_id).maybeSingle();
     if(landingError||!landingToPublish){
       completionMessage="Modelo salvo, mas não foi possível validar a publicação. Confira a landing.";
     }else if(landingToPublish.status==="draft"){
-      if(!landingToPublish.file_path){
+      if(!await resolveLandingMaterial(db,landingToPublish)){
         completionMessage="Modelo salvo. A landing permanece em rascunho até que um PDF seja cadastrado.";
       }else{
         const {data:ready,error:readyError}=await db.from("marketing_email_templates")

@@ -4,6 +4,7 @@ import {headers} from "next/headers";
 import {createHash, randomUUID} from "node:crypto";
 import {revalidatePath} from "next/cache";
 import {requireAdmin} from "@/lib/auth/require-admin";
+import {resolveLandingMaterial} from "@/lib/marketing/landing-material";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 const safe=(f:FormData,k:string,max=300)=>String(f.get(k)??"").trim().slice(0,max);
 export type LandingSaveState={status:"idle"|"error"|"success";message:string;savedId?:string;nextStep?:"email"};
@@ -16,10 +17,11 @@ export async function saveLandingWithFeedback(_previous:LandingSaveState,f:FormD
   const delivery_title=safe(f,"delivery_title",180)||"Seu material está pronto";
   const status=safe(f,"status",20);
   if(!title||!summary||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||!["draft","published"].includes(status))return fail("Confira os campos obrigatórios e o endereço da campanha. Seus dados foram mantidos.");
-  const cover=f.get("cover"),file=f.get("file");
+  const cover=f.get("cover");
+  const materialId=String(f.get("material_id")??"").trim();
+  if(materialId&&!/^[0-9a-f-]{36}$/i.test(materialId))return fail("Selecione um material da Biblioteca.");
   const coverTypes:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf"};
   if(cover instanceof File&&cover.size>0&&(!coverTypes[cover.type]||cover.size>5*1024*1024))return fail("A capa deve ser PNG, JPG, WebP ou PDF e ter no máximo 5 MB. Escolha outro arquivo.");
-  if(file instanceof File&&file.size>0&&(file.type!=="application/pdf"||file.size>10*1024*1024))return fail("O material para entrega deve ser PDF e ter no máximo 10 MB.");
   const db=getSupabaseAdmin();
   let previousPath:string|null=null;
   if(id){
@@ -27,7 +29,9 @@ export async function saveLandingWithFeedback(_previous:LandingSaveState,f:FormD
     if(lookupError||!old)return fail("Não foi possível consultar a landing original. Tente novamente sem sair desta página.");
     previousPath=old.file_path??null;
   }
-  if(status==="published"&&!(file instanceof File&&file.size>0)&&!previousPath)return fail("Para publicar, selecione um PDF de entrega. Você também pode salvar como rascunho.");
+  const delivery=await resolveLandingMaterial(db,{material_id:materialId||null,file_path:previousPath});
+  if(materialId&&!delivery)return fail("O PDF selecionado está indisponível. Escolha um PDF ativo de Meus Materiais.");
+  if(status==="published"&&!delivery)return fail("Para publicar, selecione um PDF de Meus Materiais ou salve como rascunho.");
   // A criação é sempre em rascunho: a etapa obrigatória seguinte é o modelo de entrega.
   if(status==="published"&&!id)return fail("Primeiro salve a landing como rascunho; depois configure o modelo de e-mail antes de publicar.");
   if(status==="published"){
@@ -38,13 +42,8 @@ export async function saveLandingWithFeedback(_previous:LandingSaveState,f:FormD
     if(!models||models.length!==1||!models[0].subject?.trim()||!models[0].body?.trim())
       return fail("Publicação bloqueada: configure um único modelo de e-mail ativo e automático para esta landing, sem filtro de interesse.");
   }
-  let file_path:string|undefined,cover_path:string|undefined;
+  let cover_path:string|undefined;
   try{
-    if(file instanceof File&&file.size>0){
-      const {data,error}=await db.storage.from("marketing-deliveries").upload(`${randomUUID()}.pdf`,await file.arrayBuffer(),{contentType:"application/pdf",upsert:false});
-      if(error||!data){console.error("[landing-save] pdf upload failed",error);return fail("Não foi possível enviar o PDF. Confira o arquivo e tente novamente.");}
-      file_path=data.path;
-    }
     if(cover instanceof File&&cover.size>0){
       const {data,error}=await db.storage.from("marketing-deliveries").upload(`covers/${randomUUID()}.${coverTypes[cover.type]}`,await cover.arrayBuffer(),{contentType:cover.type,upsert:false});
       if(error||!data){console.error("[landing-save] cover upload failed",error);return fail("Não foi possível enviar a imagem da capa. Confira o tamanho e o formato e tente novamente.");}
@@ -58,7 +57,8 @@ export async function saveLandingWithFeedback(_previous:LandingSaveState,f:FormD
       benefit_3:safe(f,"benefit_3",160)||null,
       ...(f.get("remove_cover")==="yes"&&!cover_path?{cover_path:null}:{}),
       ...(cover_path?{cover_path}:{}),
-      ...(file_path?{file_path}:{}),
+      material_id:materialId||null,
+      ...(materialId?{file_path:null}:{}),
       updated_at:new Date().toISOString()
     };
     const {data:saved,error}=id?
@@ -80,8 +80,8 @@ export async function captureLead(f:FormData){
  if(safe(f,"website"))redirect("/l/"+slug+"?erro=validacao");
  if(!name||!/^\S+@\S+\.\S+$/.test(email)||!interest||f.get("privacy_acknowledged")!=="yes")redirect("/l/"+slug+"?erro=validacao");
  const db=getSupabaseAdmin();
- const {data:landing}=await db.from("marketing_landings").select("id,status,file_path").eq("slug",slug).eq("status","published").maybeSingle();
- if(!landing?.file_path)redirect("/l/"+slug+"?erro=indisponivel");
+ const {data:landing}=await db.from("marketing_landings").select("id,status,file_path,material_id").eq("slug",slug).eq("status","published").maybeSingle();
+ if(!landing||!await resolveLandingMaterial(db,landing))redirect("/l/"+slug+"?erro=indisponivel");
  const h=await headers();
  const forwarded=h.get("x-forwarded-for")?.split(",")[0]?.trim();
  const ip=forwarded||h.get("x-real-ip")||"unknown";
