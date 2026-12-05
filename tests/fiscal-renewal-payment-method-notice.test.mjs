@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const page=read("app/painel/assinatura/page.tsx");
+const page=read("app/painel/assinatura/gerenciar/page.tsx");
 const button=read("app/painel/assinatura/renewal-request.tsx");
 test("aviso de renovação ou reativação aparece fora do menu gerenciar",()=>{
  assert.ok(page.indexOf("{(showRenewalNotice||reactivation)&&")>=0);

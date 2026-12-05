@@ -153,7 +153,7 @@ export default async function PainelPage() {
       tone: fiscal.cancellationRequested ? "neutral" : "attention",
       detail: fiscal.cancellationRequested ? undefined : "Reative para voltar a acessar os conteúdos.",
       date: paidUntil ? "Período pago até " + paidUntil.split("-").reverse().join("/") : undefined,
-      href: "/painel/assinatura#renovacao",
+      href: "/painel/assinatura/gerenciar#renovacao",
       action: fiscal.cancellationRequested ? "Ver assinatura" : "Reativar assinatura",
     });
   }
@@ -173,7 +173,7 @@ export default async function PainelPage() {
         </div>}
         {renewalOpen && <div className={styles.attention}>
           <strong>Fiscal na Prática próximo do vencimento</strong>
-          <Link href="/painel/assinatura#renovacao">Ver opções de renovação →</Link>
+          <Link href="/painel/assinatura/gerenciar#renovacao">Ver opções de renovação →</Link>
         </div>}
         <div className={styles.cards}>
           {cards.map(card => <article key={card.id ?? card.title} className={styles.card}>
