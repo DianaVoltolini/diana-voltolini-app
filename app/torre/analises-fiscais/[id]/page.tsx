@@ -74,7 +74,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
    </div><Link href="/torre/analises-fiscais" className={css.secondary}>Voltar às solicitações</Link>
   </header>
   {query.email==="aceito"&&<p className={css.message} role="status">Proposta encaminhada ao servidor de e-mail.</p>}
-  {(query.arquivo==="1"||query.situacao==="1")&&<p className={css.message} role="status">Etapa atualizada.</p>}
+  {(query.arquivo==="1"||query.situacao==="1"||query.mensagem==="1")&&<p className={css.message} role="status">Etapa atualizada.</p>}
   {query.revisao==="1"&&<p className={css.message} role="status">Nova versão preparada. Confira e envie ao cliente.</p>}
   {query.salvo==="1"&&<p className={css.message} role="status">Rascunho salvo; ainda não enviado.</p>}
   {query.erro&&<p className={css.error} role="alert">{errors[query.erro]??"Não foi possível concluir."}</p>}
@@ -119,12 +119,12 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
     {stage.key==="expired"&&<p className={css.note}>Oportunidade encerrada comercialmente por vencimento, sem cancelar ou apagar o cadastro. O futuro contato comercial está registrado na Auditoria.</p>}
     {stage.key==="approved"&&<p className={css.note}>Consulte a cobrança existente no Bling e aguarde a conciliação. A aprovação não autoriza entrega antes do pagamento.</p>}
     {showDelivery&&<div className={css.form}>
-     {!deliveryReady&&<form action={uploadFiscalAdminFile} className={css.form} encType="multipart/form-data">
+     {<form action={uploadFiscalAdminFile} className={css.form} encType="multipart/form-data">
       <input type="hidden" name="request_id" value={request.id}/>
       <label>Documento final da análise (PDF ou Word)<input type="file" name="document" accept=".pdf,.docx" required/></label>
       <input type="hidden" name="visible_to_client" value="yes"/>
       <p className={css.note}>Até 15 MB. O documento será disponibilizado ao cliente. Nenhuma cobrança é gerada.</p>
-      <div className={css.actions}><button className={css.button} type="submit">Disponibilizar entrega</button></div>
+      <div className={css.actions}><button className={css.button} type="submit">{deliveryReady?"Adicionar documento de entrega":"Disponibilizar entrega"}</button></div>
      </form>}
      {deliveryReady&&<p className={css.message}>Documento final já disponível ao cliente.</p>}
      {request.status==="paid"&&<form action={updateFiscalServiceStatus} className={css.actions}>
@@ -169,6 +169,19 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
       <strong>{message.sender_role==="admin"?"Administração":"Cliente"} · {date(message.created_at)}</strong>
       <p style={{whiteSpace:"pre-wrap"}}>{message.body}</p>
      </li>)}</ul>}
+    {request.paid_at&&["paid","in_progress","awaiting_client"].includes(request.status)&&
+     <div className={css.actions}>
+      {["paid","in_progress"].includes(request.status)&&<form action={updateFiscalServiceStatus}>
+       <input type="hidden" name="request_id" value={request.id}/>
+       <input type="hidden" name="status" value="awaiting_client"/>
+       <button className={css.secondary} type="submit">Aguardar informações do cliente</button>
+      </form>}
+      {request.status==="awaiting_client"&&<form action={updateFiscalServiceStatus}>
+       <input type="hidden" name="request_id" value={request.id}/>
+       <input type="hidden" name="status" value="in_progress"/>
+       <button className={css.secondary} type="submit">Retomar análise</button>
+      </form>}
+     </div>}
     {request.paid_at&&["paid","in_progress","awaiting_client"].includes(request.status)&&
      <form action={sendFiscalAdminMessage} className={css.form}>
       <input type="hidden" name="request_id" value={request.id}/>
