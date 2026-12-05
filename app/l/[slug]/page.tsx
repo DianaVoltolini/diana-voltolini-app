@@ -1,7 +1,7 @@
 import {notFound} from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import {resolveLandingMaterial} from "@/lib/marketing/landing-material";
+import {resolveLandingCover,resolveLandingMaterial} from "@/lib/marketing/landing-material";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {captureLead} from "@/app/torre/landings/actions";
 import styles from "./page.module.css";
@@ -13,7 +13,8 @@ export default async function Landing({params,searchParams}:{params:Promise<{slu
  const db=getSupabaseAdmin();
  const {data}=await db.from("marketing_landings").select("title,campaign_name,summary,eyebrow,button_text,status,file_path,material_id,cover_path,benefit_1,benefit_2,benefit_3,button_helper").eq("slug",slug).eq("status","published").maybeSingle();
  if(!data||!await resolveLandingMaterial(db,data))notFound();
- const {data:cover}=data.cover_path?await db.storage.from("marketing-deliveries").createSignedUrl(data.cover_path,3600):{data:null};
+ const coverFile=await resolveLandingCover(db,data);
+ const {data:cover}=coverFile?await db.storage.from(coverFile.bucket).createSignedUrl(coverFile.path,3600):{data:null};
  const benefits=[data.benefit_1,data.benefit_2,data.benefit_3].filter(Boolean) as string[];
  return <main className={styles.page}>
   <header className={styles.header}><Link href="https://dianavoltolini.com.br"><Image src="/brand/logo-light.png" alt="Diana Voltolini" width={210} height={76} priority /></Link></header>
@@ -24,7 +25,7 @@ export default async function Landing({params,searchParams}:{params:Promise<{slu
     {data.campaign_name&&<p className={styles.campaignName}>{data.campaign_name}</p>}
     <p className={styles.description}>{data.summary}</p>
    </div>
-   {cover?.signedUrl&&<div className={styles.cover}>{data.cover_path?.toLowerCase().endsWith(".pdf")?
+   {cover?.signedUrl&&<div className={styles.cover}>{coverFile?.path.toLowerCase().endsWith(".pdf")?
     <iframe title="Capa do material em PDF" src={cover.signedUrl+"#page=1&toolbar=0&navpanes=0&scrollbar=0"} loading="lazy"/>:
     <Image src={cover.signedUrl} alt={"Capa: "+data.title} width={600} height={760} unoptimized/>}</div>}
    {benefits.length>0&&<ul className={styles.benefits}>{benefits.map((benefit:string,index:number)=><li key={index}><span aria-hidden="true">✓</span><span>{benefit}</span></li>)}</ul>}

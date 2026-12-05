@@ -1,7 +1,7 @@
 "use server";
 import {redirect} from "next/navigation";
 import {headers} from "next/headers";
-import {createHash, randomUUID} from "node:crypto";
+import {createHash} from "node:crypto";
 import {revalidatePath} from "next/cache";
 import {requireAdmin} from "@/lib/auth/require-admin";
 import {resolveLandingMaterial} from "@/lib/marketing/landing-material";
@@ -17,11 +17,8 @@ export async function saveLandingWithFeedback(_previous:LandingSaveState,f:FormD
   const delivery_title=safe(f,"delivery_title",180)||"Seu material está pronto";
   const status=safe(f,"status",20);
   if(!title||!summary||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||!["draft","published"].includes(status))return fail("Confira os campos obrigatórios e o endereço da campanha. Seus dados foram mantidos.");
-  const cover=f.get("cover");
   const materialId=String(f.get("material_id")??"").trim();
   if(materialId&&!/^[0-9a-f-]{36}$/i.test(materialId))return fail("Selecione um material da Biblioteca.");
-  const coverTypes:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf"};
-  if(cover instanceof File&&cover.size>0&&(!coverTypes[cover.type]||cover.size>5*1024*1024))return fail("A capa deve ser PNG, JPG, WebP ou PDF e ter no máximo 5 MB. Escolha outro arquivo.");
   const db=getSupabaseAdmin();
   let previousPath:string|null=null;
   if(id){
@@ -42,21 +39,13 @@ export async function saveLandingWithFeedback(_previous:LandingSaveState,f:FormD
     if(!models||models.length!==1||!models[0].subject?.trim()||!models[0].body?.trim())
       return fail("Publicação bloqueada: configure um único modelo de e-mail ativo e automático para esta landing, sem filtro de interesse.");
   }
-  let cover_path:string|undefined;
   try{
-    if(cover instanceof File&&cover.size>0){
-      const {data,error}=await db.storage.from("marketing-deliveries").upload(`covers/${randomUUID()}.${coverTypes[cover.type]}`,await cover.arrayBuffer(),{contentType:cover.type,upsert:false});
-      if(error||!data){console.error("[landing-save] cover upload failed",error);return fail("Não foi possível enviar a imagem da capa. Confira o tamanho e o formato e tente novamente.");}
-      cover_path=data.path;
-    }
     const payload={
       title,slug,summary,eyebrow,button_text,delivery_title,status,
       campaign_name:safe(f,"campaign_name",120)||null,
       benefit_1:safe(f,"benefit_1",160)||null,
       benefit_2:safe(f,"benefit_2",160)||null,
       benefit_3:safe(f,"benefit_3",160)||null,
-      ...(f.get("remove_cover")==="yes"&&!cover_path?{cover_path:null}:{}),
-      ...(cover_path?{cover_path}:{}),
       material_id:materialId||null,
       ...(materialId?{file_path:null}:{}),
       updated_at:new Date().toISOString()

@@ -11,7 +11,7 @@ type Query = { produto?: string; editar?: string };
 type Product = { id: string; code: string; name: string };
 type Material = {
   id: string; product_id: string | null; title: string; category: string; subject_code: string;
-  description: string; original_filename: string | null; is_archived: boolean; available_to_student: boolean;
+  description: string; original_filename: string | null; cover_path: string | null; is_archived: boolean; available_to_student: boolean;
 };
 const back = "/torre/biblioteca/materiais";
 
@@ -23,7 +23,7 @@ export default async function MaterialEditor({ searchParams }: { searchParams: P
     db.from("commerce_v2_products").select("id,code,name").neq("product_type","service").order("name").limit(500),
     query.editar
       ? db.from("commerce_v2_materials")
-          .select("id,product_id,title,category,subject_code,description,original_filename,is_archived,available_to_student")
+          .select("id,product_id,title,category,subject_code,description,original_filename,cover_path,is_archived,available_to_student")
           .eq("id", query.editar).eq("is_archived", false).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     db.from("commerce_v2_material_types").select("code,name,is_active").order("name").limit(500),
@@ -91,7 +91,14 @@ export default async function MaterialEditor({ searchParams }: { searchParams: P
         {material?.original_filename && <p className={styles.note}>
           Arquivo atual: <strong>{material.original_filename}</strong>. Envie outro somente para substituir.
         </p>}
-        <p className={styles.note}>Arquivo obrigatório no cadastro, com até 25 MB. Os materiais permanecem privados na Torre.</p>
+        <label>Capa para as landing pages (opcional; PNG, JPG ou WebP até 5 MB)
+          <input type="file" name="cover" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" />
+        </label>
+        {material?.cover_path && <label className={styles.choiceRow}>
+          <input type="checkbox" name="remove_cover" value="yes" />
+          Remover a capa atual
+        </label>}
+        <p className={styles.note}>A capa deste material aparecerá automaticamente na landing que o selecionar. Arquivo principal obrigatório, até 25 MB; capa opcional, até 5 MB.</p>
         <label className={styles.choiceRow}>
           <input type="checkbox" name="available_to_student" value="yes" defaultChecked={material?.available_to_student ?? false}/>
           Disponível para aluno — permite selecionar o material para entrega em Produtos. Não publica automaticamente.
