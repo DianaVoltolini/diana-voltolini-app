@@ -103,18 +103,16 @@ export default async function FiscalClientService({params,searchParams}:Props){
    <p>Verifique a mensagem da equipe e utilize o formulário abaixo. O atendimento poderá continuar após o recebimento das informações.</p>
   </section>}
 
-  <section className={styles.panel}>
+  {delivered&&!fileError&&<section className={styles.panel}>
    <div className={styles.sectionHead}><h2>Entrega da análise</h2>
-    <span className={styles.soft}>{delivered?"Documento disponível":"Aguardando entrega"}</span>
+    <span className={styles.soft}>Documento disponível</span>
    </div>
-   {fileError?<p className={styles.muted}>Não foi possível consultar os documentos.</p>:
-    !delivered?<p className={styles.muted}>O relatório técnico será disponibilizado aqui quando a análise estiver pronta.</p>:
-    <ul className={styles.list}>{deliveries.map(file=><li className={styles.fileRow} key={file.id}>
+   <ul className={styles.list}>{deliveries.map(file=><li className={styles.fileRow} key={file.id}>
      <div><a href={"/api/fiscal-analysis/files/"+file.id}>{file.original_filename}</a>
       <span className={styles.meta}>{date(file.created_at)} · {Math.ceil(file.size_bytes/1024)} KB</span></div>
      <a className={styles.secondary} href={"/api/fiscal-analysis/files/"+file.id}>Abrir documento</a>
-    </li>)}</ul>}
-  </section>
+    </li>)}</ul>
+  </section>}
 
   {reportError&&completed&&<p className={styles.error}>Não foi possível consultar a análise publicada.</p>}
   {report&&<section className={styles.panel}><h2>Relatório técnico individualizado</h2><FiscalAnalysisReport title={report.title} body={report.body} protocol={item.protocol??id.slice(0,8)} publishedAt={report.published_at}/></section>}
