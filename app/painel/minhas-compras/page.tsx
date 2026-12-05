@@ -7,6 +7,7 @@ import {getFiscalAccess} from "@/lib/fiscal/subscription-access";
 import styles from "../outros-produtos/page.module.css";
 export const metadata:Metadata={title:"Minhas Compras | Diana Voltolini",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
+type PurchaseItem={name:string;desc:string;status:string;href:string;cta?:string};
 export default async function Purchases(){const client=await createClient();const {data}=await client.auth.getClaims();const userId=typeof data?.claims?.sub==="string"?data.claims.sub:null;if(!userId)redirect("/login");
  const db=getSupabaseAdmin();
  const [{data:diagnostics},{data:orders},{data:products},{data:subscription},access,{data:analyses,error:analysesError}]=await Promise.all([db.from("diagnostics").select("id,code,status").eq("user_id",userId).order("created_at",{ascending:false}).limit(1),db.from("orders").select("product_id,paid_at").eq("user_id",userId).eq("status","paid").limit(200),db.from("products").select("id,code").in("code",["EBOOK-IBSCBS-001","ENC-RT-2027-001"]),db.from("fiscal_subscriptions").select("id,status").eq("user_id",userId).limit(1),getFiscalAccess(userId),db.from("fiscal_analysis_requests").select("id,protocol,status,paid_at").eq("user_id",userId).not("paid_at","is",null).order("paid_at",{ascending:false}).limit(100)]);
@@ -21,7 +22,7 @@ export default async function Purchases(){const client=await createClient();cons
   href:"/painel/analises-fiscais/"+item.id,
   cta:item.status==="completed"?"Ver análise entregue":"Acompanhar análise"
  }));
- const dx=diagnostics?.[0];const items=[
+ const dx=diagnostics?.[0];const items:PurchaseItem[]=[
  ...analysisItems,
  ...(dx?[{name:"Diagnóstico Expresso IBS/CBS",desc:"Consulte o andamento da análise, documentos e resultado.",status:dx.status==="completed"?"Concluído":"Em acompanhamento",href:"/painel/diagnosticos"}]:[]),
  ...(purchased(encounter?.id)?[{name:"Encontro Online — Reforma Tributária na Prática",desc:"Encontro em 21/01/2027, das 19h30 às 21h, pelo Google Meet. Consulte as informações e confirme sua presença.",status:"Inscrição confirmada",href:"/painel/encontro-online"}]:[]),
