@@ -14,7 +14,7 @@ export type FiscalStage={
 };
 export function fiscalAnalysisStage(input:FiscalStageInput):FiscalStage{
  const {requestStatus,paidAt,latestQuote:quote,orderStatus,deliveryReady}=input;
- const paid=Boolean(paidAt)||orderStatus==="paid"||["paid","in_progress","awaiting_client","completed"].includes(requestStatus);
+ const paid=Boolean(paidAt)||orderStatus==="paid";
  if(requestStatus==="completed")return {key:"completed",title:"Serviço concluído",next:"Atendimento finalizado",description:"O documento final permanece disponível ao cliente.",step:5};
  if(requestStatus==="cancelled")return {key:"cancelled",title:"Encerrada",next:"Solicitação encerrada",description:"Histórico preservado para consulta.",step:0};
  if(paid)return {key:deliveryReady?"delivery":"paid",title:deliveryReady?"Entrega disponibilizada":"Pagamento confirmado",next:deliveryReady?"Concluir serviço":"Realizar a entrega",description:deliveryReady?"O arquivo final está disponível ao cliente. Confirme a conclusão do serviço.":"Prepare o documento final e disponibilize-o ao cliente. O serviço não pode ser concluído sem entrega.",step:4};
