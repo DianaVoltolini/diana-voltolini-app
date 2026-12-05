@@ -15,8 +15,8 @@ test("prévia cobre Torre, atendimento e Área do Cliente",()=>{
  for(const key of ['"lista"','"torre"','"cliente"','ListPreview','TorrePreview','ClientPreview']){
   assert.ok(preview.includes(key),key);
  }
- assert.match(dashboard,/Visualizar telas demonstrativas/);
- assert.match(dashboard,/\/torre\/analises-fiscais\/previa/);
+ assert.doesNotMatch(dashboard,/Visualizar telas demonstrativas/);
+ assert.doesNotMatch(dashboard,/\/torre\/analises-fiscais\/previa/);
 });
 test("prévia não gera cobranças, e-mails, arquivos ou registros",()=>{
  assert.doesNotMatch(preview,/getSupabaseAdmin|\.insert\(|\.update\(|\.upload\(|\.sendMail\(|blingRequest|fetch\(/);
