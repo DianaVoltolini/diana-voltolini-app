@@ -27,11 +27,12 @@ test("arquivos privados exigem autenticação antes da leitura",()=>{
  assert.match(sql,/false,15728640/);
  assert.doesNotMatch(sql,/create policy/i);
 });
-test("interfaces existentes exibem atendimento em ambos os lados",()=>{
+test("atendimento do cliente continua disponível; Torre prioriza entrega sem mudar as ações de mensagem",()=>{
  const admin=read("app/torre/analises-fiscais/[id]/page.tsx");
+ const actions=()=>read("app/torre/analises-fiscais/service-actions.ts");
  const customer=read("app/painel/analises-fiscais/[id]/page.tsx");
  const list=read("app/painel/analises-fiscais/page.tsx");
- assert.match(admin,/sendFiscalAdminMessage/);
+ assert.match(actions(),/sendFiscalAdminMessage/);
  assert.match(admin,/uploadFiscalAdminFile/);
  assert.match(admin,/updateFiscalServiceStatus/);
  assert.match(customer,/sendFiscalClientMessage/);

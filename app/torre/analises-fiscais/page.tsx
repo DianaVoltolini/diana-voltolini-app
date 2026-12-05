@@ -3,70 +3,46 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import css from "../comercio-v2/commercial.module.css";
-import dash from "../painel.module.css";
-import {fiscalQuoteTokenReady} from "@/lib/fiscal/analysis-quote-links";
-import {fiscalRequestLabel} from "@/lib/fiscal/analysis-torre-labels";
+import {fiscalAnalysisStage} from "@/lib/fiscal/analysis-operational-stage";
+import styles from "./fiscal-operational.module.css";
 
 export const metadata: Metadata = { title: "Análise Fiscal Individual | Torre" };
 export const dynamic = "force-dynamic";
 
 type RequestRow = {
  id: string; protocol: string | null; customer_name: string;
- customer_email: string; preferred_contact: string; status: string; created_at: string;
+ customer_email: string; preferred_contact: string; status: string; created_at: string;paid_at:string|null;
 };
 const dateBR = (v:string) => new Intl.DateTimeFormat("pt-BR", {timeZone:"America/Sao_Paulo",dateStyle:"short"}).format(new Date(v));
 export default async function AnalisesFiscaisTorre(){
  await requireAdmin();
  const db=getSupabaseAdmin();
- const {data:catalogProduct,error:catalogError}=await db.from("products")
-  .select("code,active,checkout_enabled,bling_product_id")
-  .eq("code","ANALISE-FISCAL-INDIVIDUAL").maybeSingle();
- const readiness=[
-  {label:"Serviço cadastrado no catálogo",ok:!catalogError&&Boolean(catalogProduct)},
-  {label:"Serviço ativo",ok:catalogProduct?.active===true},
-  {label:"Checkout financeiro habilitado",ok:catalogProduct?.checkout_enabled===true},
-  {label:"Produto vinculado ao Bling",ok:Number(catalogProduct?.bling_product_id)>0},
-  {label:"Assinatura segura do link de Proposta (chave existente ou específica)",ok:fiscalQuoteTokenReady()},
-  {label:"Envio por e-mail não suspenso",ok:process.env.FISCAL_ANALYSIS_QUOTE_EMAIL_ENABLED!=="0"},
-  {label:"SMTP da Proposta configurado",ok:Boolean(process.env.SMTP_HOST&&process.env.SMTP_USER&&process.env.SMTP_PASS)},
-  {label:"Checkout individual habilitado neste aplicativo",ok:process.env.FISCAL_ANALYSIS_VARIABLE_CHECKOUT_ENABLED==="1"}
- ];
  const [{data,error},{data:quotes,error:quotesError}]=await Promise.all([
   db.from("fiscal_analysis_requests")
-    .select("id,protocol,customer_name,customer_email,preferred_contact,status,created_at")
+    .select("id,protocol,customer_name,customer_email,preferred_contact,status,created_at,paid_at")
     .order("created_at",{ascending:false}).limit(200),
-  db.from("fiscal_analysis_quotes").select("request_id,status,amount_cents,valid_until,version")
+  db.from("fiscal_analysis_quotes").select("request_id,status,amount_cents,valid_until,version,order_id")
     .order("version",{ascending:false}).limit(500)
  ]);
  const rows=(data??[]) as RequestRow[];
- const newestByRequest=new Map<string,{status:string;amount_cents:number;valid_until:string}>();
+ const newestByRequest=new Map<string,{status:string;amount_cents:number;valid_until:string;order_id:string|null}>();
  for(const quote of quotes??[]){if(!newestByRequest.has(quote.request_id))newestByRequest.set(quote.request_id,quote);}
- const count=(...statuses:string[])=>rows.filter(row=>statuses.includes(row.status)).length;
+ const stageFor=(row:RequestRow)=>fiscalAnalysisStage({requestStatus:row.status,paidAt:row.paid_at,latestQuote:newestByRequest.get(row.id)??null,orderStatus:null,deliveryReady:false});
+ const count=(...stages:string[])=>rows.filter(row=>stages.includes(stageFor(row).key)).length;
  const money=(cents:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
  return <main className={css.page}>
   <header className={css.header}><div><p className={css.eyebrow}>TORRE DE CONTROLE · SERVIÇOS</p>
    <h1 className={css.title}>Análise Fiscal Individual</h1>
    <p className={css.subtitle}>Solicitações, propostas individuais, pagamentos e acompanhamento de atendimentos.</p></div>
-   <div className={css.actions}><a href="https://dianavoltolini.com.br/solicitar-analise-fiscal" className={css.button} target="_blank" rel="noopener noreferrer">Formulário para o cliente</a><Link href="/torre/analises-fiscais/nova" className={css.secondary}>Cadastro interno</Link><Link href="/torre/analises-fiscais/previa" className={css.secondary}>Visualizar telas demonstrativas</Link></div>
+   <div className={css.actions}><a href="https://dianavoltolini.com.br/solicitar-analise-fiscal" className={css.button} target="_blank" rel="noopener noreferrer">Formulário para o cliente</a><Link href="/torre/analises-fiscais/nova" className={css.secondary}>Cadastro interno</Link></div>
   </header>
-  <div className={css.banner}><strong>Implantação controlada</strong>
-   O envio de Propostas por e-mail é independente da contratação. O checkout e a conciliação financeira seguem as configurações atuais; confira os pagamentos no Bling antes de liberar o atendimento. Documentos iniciais são opcionais.</div>
-  <section className={css.section} aria-label="Diagnóstico de ativação">
-   <h2>Preparação para operação</h2>
-   <p className={css.note}>Conferência das condições do aplicativo. O envio de Propostas depende do SMTP e do link seguro. A emissão de cobrança e a confirmação do pagamento dependem do checkout e da conciliação financeira já existentes.</p>
-   <ul style={{paddingLeft:20,display:"grid",gap:7}}>
-    {readiness.map(item=><li key={item.label} style={{color:item.ok?"#166534":"#8a681c"}}>
-     <strong>{item.ok?"Configurado":"Pendente"}</strong> · {item.label}
-    </li>)}
-   </ul>
-  </section>
-  <section className={dash.summaryGrid} aria-label="Resumo das Análises Fiscais">
-   <article><span>Solicitações registradas</span><strong>{error?"—":rows.length}</strong><small>Até 200 registros recentes</small></article>
-   <article><span>Preparando proposta</span><strong>{error?"—":count("quoting")}</strong><small>Em avaliação e elaboração</small></article>
-   <article><span>Propostas enviadas</span><strong>{error?"—":count("quote_sent","quote_accepted")}</strong><small>Aguardando retorno do cliente</small></article>
-   <article><span>Aguardando pagamento</span><strong>{error?"—":count("awaiting_payment")}</strong><small>Propostas aprovadas</small></article>
-   <article><span>Atendimentos ativos</span><strong>{error?"—":count("paid","in_progress","awaiting_client")}</strong><small>Pagamento confirmado ou execução</small></article>
-   <article><span>Concluídas</span><strong>{error?"—":count("completed")}</strong><small>Atendimentos finalizados</small></article>
+  <section className={styles.summary} aria-label="Resumo das Análises Fiscais">
+   <article><span>Solicitações</span><strong>{error?"—":rows.length}</strong></article>
+   <article><span>Preparar Proposta</span><strong>{error?"—":count("received","draft")}</strong></article>
+   <article><span>Propostas enviadas</span><strong>{error?"—":count("sent")}</strong></article>
+   <article><span>Vencidas</span><strong>{error?"—":count("expired")}</strong></article>
+   <article><span>Aguardando pagamento</span><strong>{error?"—":count("approved")}</strong></article>
+   <article><span>Entrega / execução</span><strong>{error?"—":count("paid","delivery")}</strong></article>
   </section>
   <section className={css.section}><h2>Solicitações e propostas</h2>
    {quotesError&&<p className={css.error}>Não foi possível consultar os dados das propostas. Os valores podem estar incompletos.</p>}
@@ -77,13 +53,12 @@ export default async function AnalisesFiscaisTorre(){
      <tbody>{rows.map(r=><tr key={r.id}>
        <td><strong>{r.protocol??r.id.slice(0,8)}</strong></td>
        <td><strong>{r.customer_name}</strong><small>{r.customer_email}</small></td>
-       <td>{fiscalRequestLabel(r.status)}</td>
+       <td>{stageFor(r).title}</td>
        <td>{newestByRequest.has(r.id)?money(newestByRequest.get(r.id)!.amount_cents):"—"}</td>
        <td>{newestByRequest.has(r.id)?(newestByRequest.get(r.id)!.status==="draft"?"3 dias após envio":dateBR(newestByRequest.get(r.id)!.valid_until)):"—"}</td>
        <td>{r.preferred_contact==="whatsapp"?"WhatsApp + e-mail":"E-mail"}</td>
        <td>{dateBR(r.created_at)}</td><td><Link href={`/torre/analises-fiscais/${r.id}`} className={css.link}>Abrir solicitação</Link></td>
       </tr>)}</tbody></table></div>}
   </section>
-  <p className={css.note}>As propostas podem ser salvas e enviadas usando o SMTP e o link seguro da Torre. A contratação utiliza o checkout central, com validações financeiras e conferência de pagamentos. <Link href="/torre/comercio-v2">Área Comercial</Link>.</p>
  </main>;
 }

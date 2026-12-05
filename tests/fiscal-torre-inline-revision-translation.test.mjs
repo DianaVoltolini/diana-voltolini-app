@@ -9,7 +9,7 @@ const sql=read("supabase/migrations/20261205_fiscal_quote_revision_before_order.
 const labels=read("lib/fiscal/analysis-torre-labels.ts");
 test("situações de solicitação, proposta e histórico em português",()=>{
  assert.match(detail,/fiscalRequestLabel\(request\.status\)/);
- assert.match(detail,/fiscalEventLabel\(e\.event_type\)/);
+ assert.match(detail,/fiscalEventLabel\(event\.event_type\)/);
  assert.match(preview,/fiscalQuoteLabel\(q\.status\)/);
  assert.match(labels,/awaiting_payment:"Aguardando pagamento"/);
  assert.match(labels,/accepted:"Aceita — contratação iniciada"/);
