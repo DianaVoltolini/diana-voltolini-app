@@ -73,12 +73,13 @@ export default async function PainelLayout({
   }
 
   const admin = getSupabaseAdmin();
-  const [diagnosticsResult, ordersResult, ebookProductResult, subscriptionAccess, subscriptionHistory] = await Promise.all([
+  const [diagnosticsResult, ordersResult, ebookProductResult, subscriptionAccess, subscriptionHistory, fiscalAnalysisResult] = await Promise.all([
     admin.from("diagnostics").select("id").eq("user_id",userId).limit(1),
     admin.from("orders").select("id,product_id").eq("user_id",userId).eq("status","paid").limit(200),
     admin.from("products").select("id,code").or("code.like.EBOOK-%,code.like.ENC-%"),
     getFiscalAccess(userId),
-    admin.from("fiscal_subscriptions").select("id").eq("user_id",userId).limit(1)
+    admin.from("fiscal_subscriptions").select("id").eq("user_id",userId).limit(1),
+    admin.from("fiscal_analysis_requests").select("id").eq("user_id",userId).not("paid_at","is",null).limit(1)
   ]);
   const hasDiagnostics = Boolean(diagnosticsResult.data?.length);
   const ownedProductIds=new Set((ordersResult.data??[]).map(o=>o.product_id));
@@ -86,6 +87,7 @@ export default async function PainelLayout({
   const hasEbook=Boolean(ebookProductResult.data?.some(p=>p.code.startsWith("EBOOK-")&&ownedProductIds.has(p.id)));
   const hasSubscription = subscriptionAccess.allowed;
   const hasFiscalHistory = Boolean(subscriptionHistory.data?.length);
+  const hasFiscalAnalysis = Boolean(fiscalAnalysisResult.data?.length);
   // Notificações derivadas dos materiais V2 realmente liberados ao comprador.
   // A consulta não revela materiais de produtos não pagos ou acesso expirado.
   const notices=await getV2MaterialNoticesForUser(userId).catch(error=>{
@@ -96,14 +98,14 @@ export default async function PainelLayout({
     <header className={styles.topbar}>
       <a className={styles.brand} href="https://dianavoltolini.com.br" aria-label="Diana Voltolini — voltar ao site"><Image src="/brand/logo-light.png" alt="Diana Voltolini" width={1535} height={538} priority /></a>
       <div className={styles.noticeArea}><MaterialUpdatesBell notices={notices}/></div>
-      <details className={styles.mobileTopMenu}><summary aria-label="Abrir menu de navegação"><span aria-hidden="true">☰</span></summary><nav aria-label="Menu do cliente"><a href="/painel">Visão Geral</a><a href="/painel/meus-dados">Meus Dados</a><a href="/painel/minhas-compras">Minhas Compras</a>{(hasDiagnostics||hasEbook||hasEncounter||hasSubscription||hasFiscalHistory)&&<div className={styles.mobilePurchaseLinks}>{hasDiagnostics&&<Link href="/painel/diagnosticos">Diagnósticos</Link>}{hasEbook&&<a href="/painel/ebooks">E-books</a>}{hasEncounter&&<a href="/painel/encontro-online">Encontro Online</a>}{(hasSubscription||hasFiscalHistory)&&<Link href="/painel/minha-assinatura">Minha Assinatura</Link>}</div>}<a href="/painel/outros-produtos">Outros Produtos</a><form action={logout}><button type="submit">Sair da conta</button></form></nav></details>
+      <details className={styles.mobileTopMenu}><summary aria-label="Abrir menu de navegação"><span aria-hidden="true">☰</span></summary><nav aria-label="Menu do cliente"><a href="/painel">Visão Geral</a><a href="/painel/meus-dados">Meus Dados</a><a href="/painel/minhas-compras">Minhas Compras</a>{(hasDiagnostics||hasEbook||hasEncounter||hasSubscription||hasFiscalHistory||hasFiscalAnalysis)&&<div className={styles.mobilePurchaseLinks}>{hasDiagnostics&&<Link href="/painel/diagnosticos">Diagnósticos</Link>}{hasFiscalAnalysis&&<Link href="/painel/analises-fiscais">Análises Fiscais</Link>}{hasEbook&&<a href="/painel/ebooks">E-books</a>}{hasEncounter&&<a href="/painel/encontro-online">Encontro Online</a>}{(hasSubscription||hasFiscalHistory)&&<Link href="/painel/minha-assinatura">Minha Assinatura</Link>}</div>}<a href="/painel/outros-produtos">Outros Produtos</a><form action={logout}><button type="submit">Sair da conta</button></form></nav></details>
       <div className={styles.headerActions}>
         <a className={styles.siteLink} href="https://dianavoltolini.com.br" target="_blank" rel="noopener noreferrer">Visitar site ↗</a>
         <form action={logout}><button className={styles.logout} type="submit">Sair</button></form>
       </div>
     </header>
     <div className={styles.body}>
-      <CustomerSidebar diagnostics={hasDiagnostics} subscriber={hasSubscription} ebooks={hasEbook} encounters={hasEncounter} hasFiscalHistory={hasFiscalHistory}/>
+      <CustomerSidebar diagnostics={hasDiagnostics} subscriber={hasSubscription} ebooks={hasEbook} encounters={hasEncounter} hasFiscalHistory={hasFiscalHistory} hasFiscalAnalysis={hasFiscalAnalysis}/>
       <div className={styles.content}>{children}</div>
     </div>
   </div>;
