@@ -6,6 +6,7 @@ const pdf=read("lib/fiscal/analysis-proposal-pdf.ts");
 const send=read("app/torre/analises-fiscais/send-quote-action.ts");
 const admin=read("app/torre/analises-fiscais/[id]/proposta/[quoteId]/route.ts");
 const detail=read("app/torre/analises-fiscais/[id]/page.tsx");
+const inline=read("app/torre/analises-fiscais/[id]/TorreQuoteInline.tsx");
 const landing=read("app/solicitar-analise-fiscal/page.tsx");
 const dashboard=read("app/torre/analises-fiscais/page.tsx");
 test("PDF da Proposta inclui escopo, valor, prazo, validade, observações e marca",()=>{
@@ -30,8 +31,9 @@ test("Torre visualiza PDF enviado com autorização administrativa",()=>{
  assert.match(admin,/await requireAdmin\(\)/);
  assert.match(admin,/buildFiscalProposalPdf/);
  assert.match(admin,/Cache-Control":"private, no-store/);
- assert.match(detail,/Ver Proposta/);
- assert.match(detail,/PDF/);
+ assert.match(detail,/TorreQuoteInline/);
+ assert.match(inline,/Ver Proposta/);
+ assert.match(inline,/PDF/);
 });
 test("endereço antigo aponta para o novo site público",()=>{
  assert.match(landing,/redirect\("https:\/\/dianavoltolini\.com\.br\/solicitar-analise-fiscal"/);
