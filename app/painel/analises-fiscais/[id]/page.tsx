@@ -6,6 +6,8 @@ import {getFiscalClientRequest} from "@/lib/fiscal/analysis-service";
 import {sendFiscalClientMessage,uploadFiscalClientFile} from "@/app/torre/analises-fiscais/service-actions";
 import {submitFiscalAnalysisFeedback} from "../feedback-action";
 import {FiscalContractScope} from "../FiscalContractScope";
+import {submitFiscalComplementary} from "../complementary-action";
+import {FISCAL_UFS,FISCAL_REGIMES} from "@/lib/fiscal/analysis-complementary";
 import styles from "./service.module.css";
 
 export const metadata:Metadata={title:"Análise Fiscal Individual | Diana Voltolini",robots:{index:false,follow:false}};
@@ -15,12 +17,12 @@ const date=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sa
 const money=(cents:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
 const steps=["Contratação","Pagamento","Análise","Informações complementares","Entrega","Avaliação"];
 const deliveryTypes=["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
-type Props={params:Promise<{id:string}>;searchParams:Promise<{erro?:string;mensagem?:string;arquivo?:string;avaliacao?:string}>};
+type Props={params:Promise<{id:string}>;searchParams:Promise<{erro?:string;mensagem?:string;arquivo?:string;avaliacao?:string;complemento?:string}>};
 type Attachment={id:string;original_filename:string;size_bytes:number;created_at:string;uploaded_by_role:string;media_type:string};
 type Message={id:string;sender_role:string;body:string;created_at:string};
 type Review={rating:number;comment:string;allow_publication:boolean;created_at:string};
 export default async function FiscalClientService({params,searchParams}:Props){
- const {id}=await params,{erro,mensagem,arquivo,avaliacao}=await searchParams;
+ const {id}=await params,{erro,mensagem,arquivo,avaliacao,complemento}=await searchParams;
  const found=await getFiscalClientRequest(id);
  if(!found)notFound();
  const db=getSupabaseAdmin();
@@ -30,22 +32,24 @@ export default async function FiscalClientService({params,searchParams}:Props){
   db.from("fiscal_analysis_quotes").select("id,version,scope,notes,amount_cents,delivery_business_days,status,order_id").eq("request_id",id).in("status",["accepted","sent"]).not("order_id","is",null).order("version",{ascending:false}).limit(5),
   db.from("fiscal_analysis_feedback").select("rating,comment,allow_publication,created_at").eq("request_id",id).eq("user_id",found.uid).maybeSingle()
  ]);
+ const {data:initialInfo,error:initialInfoError}=await db.from("fiscal_analysis_complementary").select("city,uf,tax_regime,details").eq("request_id",id).eq("user_id",found.uid).maybeSingle();
  const item=found.request;
  const contractedQuote=quotes?.find(q=>q.status==="accepted")??quotes?.[0]??null;
  const canReply=["paid","in_progress","awaiting_client"].includes(item.status);
  const completed=item.status==="completed";
- const needsInfo=item.status==="awaiting_client";
+ const initialPending=canReply&&!initialInfo&&!initialInfoError&&!(files??[]).some(f=>f.uploaded_by_role==="admin"&&deliveryTypes.includes(f.media_type));
+ const needsInfo=initialPending||item.status==="awaiting_client";
  const deliveries=(files??[] as Attachment[]).filter(x=>x.uploaded_by_role==="admin"&&deliveryTypes.includes(x.media_type));
  const extras=(files??[] as Attachment[]).filter(x=>!(x.uploaded_by_role==="admin"&&deliveryTypes.includes(x.media_type)));
  const delivered=deliveries.length>0;
  const current=completed?feedback?6:5:delivered?4:needsInfo?3:2;
  const explanation=completed?delivered?"Sua análise foi concluída e está disponível para consulta e download.":"Serviço concluído. Consulte os documentos compartilhados.":
-   needsInfo?"Precisamos de informações complementares para continuar a análise. Consulte a mensagem da equipe e envie sua resposta ou documentos abaixo.":
+   initialPending?"Preencha as informações complementares para iniciarmos a análise.":needsInfo?"Precisamos de informações complementares para continuar a análise. Consulte a mensagem da equipe e envie sua resposta ou documentos abaixo.":
    delivered?"A análise foi disponibilizada. Você pode consultar o documento na seção de entrega.":
    "Sua análise está sendo preparada. Se precisarmos de informações adicionais, você verá a solicitação nesta página.";
  const errors:Record<string,string>={
-  mensagem:"Confira a mensagem antes de enviar.",salvar_mensagem:"Não foi possível enviar a mensagem.",
-  arquivo:"Selecione um documento de até 15 MB.",tipo:"Use PDF, Word, JPG ou PNG.",
+  complemento:"Confira os campos obrigatórios.",complemento_salvar:"Não foi possível salvar as informações.",mensagem:"Confira a mensagem antes de enviar.",salvar_mensagem:"Não foi possível enviar a mensagem.",
+  arquivo:"Selecione um documento de até 15 MB.",tipo:"Use PDF, Word, XML, Excel, JPG ou PNG.",
   storage:"Não foi possível armazenar o arquivo.",salvar_arquivo:"Não foi possível registrar o arquivo.",
   situacao:"Este atendimento não permite novas mensagens ou arquivos."
  };
@@ -70,7 +74,7 @@ export default async function FiscalClientService({params,searchParams}:Props){
 
   <section className={styles.panel} aria-label="Andamento do serviço">
    <div className={styles.statusHead}><h2>Andamento do serviço</h2>
-    <span className={styles.status+" "+(needsInfo?styles.statusAttention:"")}>{statusLabel[item.status]??"Em acompanhamento"}</span>
+    <span className={styles.status+" "+(needsInfo?styles.statusAttention:"")}>{initialPending?"Aguardando informações":statusLabel[item.status]??"Em acompanhamento"}</span>
    </div>
    <div className={styles.steps}>
     {steps.map((step,index)=>{
@@ -85,7 +89,14 @@ export default async function FiscalClientService({params,searchParams}:Props){
    <p className={styles.lead}>{explanation}</p>
   </section>
 
-  {needsInfo&&<section className={styles.notice} role="status">
+  {complemento==="1"&&<p className={styles.success}>Informações recebidas! Você pode anexar documentos complementares abaixo, se necessário.</p>}
+  {initialInfoError&&<p className={styles.error}>Não foi possível consultar o formulário complementar. Atualize a página.</p>}
+  {initialPending&&<section className={styles.panel}><h2>Informações complementares para sua análise fiscal</h2><p className={styles.muted}>Para realizar uma análise direcionada à sua realidade, preciso conhecer melhor suas operações.</p><form action={submitFiscalComplementary} className={styles.form}>
+   <input type="hidden" name="request_id" value={id}/><div className={styles.grid}><label>Sua cidade<input name="city" minLength={2} maxLength={120} required/></label><label>UF<select name="uf" defaultValue="" required><option value="" disabled>Selecione</option>{FISCAL_UFS.map(uf=><option key={uf}>{uf}</option>)}</select></label></div>
+   <label>Regime tributário<select name="tax_regime" defaultValue="" required><option value="" disabled>Selecione</option>{FISCAL_REGIMES.map(regime=><option key={regime}>{regime}</option>)}</select></label>
+   <label>Informações solicitadas para a análise<p className={styles.muted}>Informe os estados envolvidos nas operações, a finalidade das compras, o perfil dos destinatários nas vendas e outras situações relacionadas à sua solicitação, quando aplicável. Descreva suas operações e dúvidas com o máximo de detalhes possível. Quanto mais completas as informações, mais precisa e direcionada será a orientação para sua rotina fiscal.</p><textarea name="details" rows={6} maxLength={10000} required/></label><div><button className={styles.primary} type="submit">Enviar informações</button></div></form></section>}
+  {initialInfo&&<details className={styles.details}><summary>Informações enviadas</summary><div className={styles.detailsContent}><p>{initialInfo.city}/{initialInfo.uf} · {initialInfo.tax_regime}</p><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{initialInfo.details}</p></div></details>}
+  {needsInfo&&!initialPending&&<section className={styles.notice} role="status">
    <strong>Precisamos de informações complementares</strong>
    <p>Verifique a mensagem da equipe e utilize o formulário abaixo. O atendimento poderá continuar após o recebimento das informações.</p>
   </section>}
@@ -129,7 +140,7 @@ export default async function FiscalClientService({params,searchParams}:Props){
      <strong>{m.sender_role==="admin"?"Equipe Diana Voltolini":"Você"} · {date(m.created_at)}</strong>
      <p>{m.body}</p>
     </div>)}</div>}
-   {canReply&&<form action={sendFiscalClientMessage} className={styles.form}>
+   {canReply&&!initialPending&&<form action={sendFiscalClientMessage} className={styles.form}>
     <input type="hidden" name="request_id" value={id}/>
     <label>{needsInfo?"Enviar informações solicitadas":"Enviar mensagem"}
      <textarea name="body" rows={4} maxLength={10000} required placeholder="Descreva as informações solicitadas ou sua dúvida."/></label>
@@ -137,8 +148,8 @@ export default async function FiscalClientService({params,searchParams}:Props){
    </form>}
    {canReply&&<form action={uploadFiscalClientFile} className={styles.form} encType="multipart/form-data">
     <input type="hidden" name="request_id" value={id}/>
-    <label>Anexar documento complementar<input type="file" name="document" accept=".pdf,.docx,.jpg,.jpeg,.png" required/></label>
-    <p className={styles.small}>PDF, Word, JPG ou PNG · até 15 MB.</p>
+    <label>Anexar documento complementar<input type="file" name="document" accept=".pdf,.docx,.jpg,.jpeg,.png,.xml,.xlsx" required/></label>
+    <p className={styles.small}>PDF, Word, XML, Excel, JPG ou PNG · até 15 MB por arquivo. Você pode enviar mais de um arquivo, um por vez.</p>
     <div><button className={styles.secondary} type="submit">Enviar documento</button></div>
    </form>}
    {extras.length>0&&<details style={{marginTop:22}}><summary className={styles.small}>Ver outros documentos ({extras.length})</summary>

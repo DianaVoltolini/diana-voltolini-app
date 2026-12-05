@@ -7,7 +7,8 @@ export const FISCAL_ALLOWED_TYPES=new Map([
  ["application/pdf","pdf"],
  ["application/vnd.openxmlformats-officedocument.wordprocessingml.document","docx"],
  ["image/jpeg","jpg"],
- ["image/png","png"]
+ ["image/png","png"],
+ ["application/xml","xml"],["text/xml","xml"],["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","xlsx"]
 ]);
 export const FISCAL_ACTIVE_STATUSES=["paid","in_progress","awaiting_client"] as const;
 export function fiscalUuid(value:string):boolean{

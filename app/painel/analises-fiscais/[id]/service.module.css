@@ -35,7 +35,7 @@
 .meta{display:block;color:#748394;font-size:12px;margin-top:5px}
 .form{display:grid;gap:14px;margin-top:16px}
 .form label{font-size:13px;font-weight:750;display:grid;gap:8px}
-.form textarea,.form select,.form input[type="file"]{font:400 14px Arial,sans-serif;line-height:1.5;color:#102033;border:1px solid #ccd7e2;background:#fff;border-radius:8px;padding:12px;width:100%;box-sizing:border-box}
+.form textarea,.form select,.form input[type="text"],.form input:not([type]),.form input[type="file"]{font:400 14px Arial,sans-serif;line-height:1.5;color:#102033;border:1px solid #ccd7e2;background:#fff;border-radius:8px;padding:12px;width:100%;box-sizing:border-box}
 .form textarea:focus-visible,.form select:focus-visible{outline:2px solid #c9a227;outline-offset:2px}
 .form input[type="checkbox"]{width:17px;height:17px;accent-color:#a7831d}
 .check{display:flex!important;align-items:flex-start;gap:10px!important;font-weight:500!important;line-height:1.5}
