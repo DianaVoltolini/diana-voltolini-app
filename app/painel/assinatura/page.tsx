@@ -29,8 +29,8 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
   : "Consulte o valor no checkout";
  const active=access.allowed;
  const {entrega,consulta,cancelamento}=await searchParams;
- if(consulta==="ativo")redirect("/painel/assinatura/gerenciar?consulta=ativo#cobrancas");
- if(cancelamento==="solicitado")redirect("/painel/assinatura/gerenciar?cancelamento=solicitado");
+ if(consulta==="ativo")redirect("/painel/minha-assinatura?consulta=ativo#cobrancas");
+ if(cancelamento==="solicitado")redirect("/painel/minha-assinatura?cancelamento=solicitado");
  const selected=entrega??"todos";
  return <ProductPage title="Fiscal na Prática" description="Análises fiscais, materiais e orientações para aplicar na rotina de faturamento.">
  <LegacyBillingLink/>

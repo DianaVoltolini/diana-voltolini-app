@@ -10,7 +10,7 @@ test("preço no painel usa cadastro comercial, nunca preço fixo",()=>{
   assert.match(source,/price=\{priceLabel\}/);
   assert.doesNotMatch(source,/price="R\$ 39,90\/mês"/);
 });
-const management=readFileSync(new URL("../app/painel/assinatura/gerenciar/page.tsx",import.meta.url),"utf8");
+const management=readFileSync(new URL("../app/painel/minha-assinatura/page.tsx",import.meta.url),"utf8");
 test("renovação só é apresentada entre dez dias antes e três dias após vencimento",()=>{
   assert.match(management,/dateMinusDays\(dateInSaoPaulo\(new Date\(access\.paidUntil\)\),10\)/);
   assert.match(management,/dateMinusDays\(dateInSaoPaulo\(new Date\(access\.paidUntil\)\),-3\)/);
