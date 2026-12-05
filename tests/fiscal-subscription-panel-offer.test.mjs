@@ -10,12 +10,13 @@ test("preço no painel usa cadastro comercial, nunca preço fixo",()=>{
   assert.match(source,/price=\{priceLabel\}/);
   assert.doesNotMatch(source,/price="R\$ 39,90\/mês"/);
 });
+const management=readFileSync(new URL("../app/painel/assinatura/gerenciar/page.tsx",import.meta.url),"utf8");
 test("renovação só é apresentada entre dez dias antes e três dias após vencimento",()=>{
-  assert.match(source,/dateMinusDays\(dateInSaoPaulo\(new Date\(access\.paidUntil\)\),10\)/);
-  assert.match(source,/dateMinusDays\(dateInSaoPaulo\(new Date\(access\.paidUntil\)\),-3\)/);
-  assert.match(source,/todaySaoPaulo>=renewalStartIso&&todaySaoPaulo<=renewalEndIso/);
-  assert.match(source,/renewalRequestEnabled&&/);
+  assert.match(management,/dateMinusDays\(dateInSaoPaulo\(new Date\(access\.paidUntil\)\),10\)/);
+  assert.match(management,/dateMinusDays\(dateInSaoPaulo\(new Date\(access\.paidUntil\)\),-3\)/);
+  assert.match(management,/todaySaoPaulo>=renewalStartIso&&todaySaoPaulo<=renewalEndIso/);
+  assert.match(management,/renewalRequestEnabled&&/);
 });
 test("não informa que renovação pode ser solicitada quando está desabilitada",()=>{
-  assert.match(source,/!renewalRequestEnabled\?"A solicitação de renovação ainda está em preparação/);
+  assert.match(management,/!renewalRequestEnabled\?"A solicitação de renovação ainda está em preparação/);
 });

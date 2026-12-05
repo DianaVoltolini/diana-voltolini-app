@@ -20,5 +20,6 @@ export async function cancelFiscalSubscription(formData: FormData){
  if(updateError)throw new Error("Não foi possível registrar o pedido de cancelamento.");
  revalidatePath("/painel/assinatura");
  revalidatePath("/painel");
- redirect("/painel/assinatura?cancelamento=solicitado");
+ revalidatePath("/painel/assinatura/gerenciar");
+ redirect("/painel/assinatura/gerenciar?cancelamento=solicitado");
 }
