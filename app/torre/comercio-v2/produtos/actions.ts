@@ -22,6 +22,21 @@ function destination(error: string, id = ""): never {
   redirect(route + "/novo?" + params.toString());
 }
 
+function moneyToCents(input: string): number | null {
+  // Aceita 297,00 ou 297.00, mas nunca usa float para calcular centavos.
+  const canonical = input.replace(/\s/g, "").replace(",", ".");
+  if (!/^(0|[1-9]\d{0,7})(\.\d{1,2})?$/.test(canonical)) return null;
+  const [whole, fraction = ""] = canonical.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) && cents > 0 && cents <= 1000000000 ? cents : null;
+}
+function validDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const [year, month, date] = day.split("-").map(Number);
+  const check = new Date(Date.UTC(year, month - 1, date));
+  return check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === date;
+}
+
 export async function saveCommerceV2Product(form: FormData) {
   const { userId } = await requireAdmin();
   const id = read(form, "id", 36);
@@ -53,6 +68,76 @@ export async function saveCommerceV2Product(form: FormData) {
   }
 
   const db = getSupabaseAdmin();
+  const materialIds = [...new Set(form.getAll("eligible_material_ids").map(String))];
+  const originalIds = [...new Set(form.getAll("original_material_ids").map(String))];
+  const manageMaterials = form.get("manage_materials") === "yes";
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  if (manageMaterials && (materialIds.length > 500 || originalIds.length > 500 ||
+    [...materialIds, ...originalIds].some(value => !uuid.test(value)) ||
+    (productType === "service" && materialIds.length))) destination("materiais_validacao", id);
+  if (manageMaterials && !id && originalIds.length) destination("materiais_validacao", id);
+  const added = manageMaterials ? materialIds.filter(value => !originalIds.includes(value)) : [];
+  const removed = manageMaterials ? originalIds.filter(value => !materialIds.includes(value)) : [];
+  if (added.length) {
+    const {data, error} = await db.from("commerce_v2_materials").select("id")
+      .in("id", added).eq("is_archived", false);
+    if (error || data?.length !== added.length) destination("materiais_validacao", id);
+  }
+  if (manageMaterials && id) {
+    const {data, error} = await db.from("commerce_v2_material_product_eligibility").select("material_id").eq("product_id", id);
+    const current = (data ?? []).map(row => row.material_id);
+    if (error || current.length !== originalIds.length || current.some(value => !originalIds.includes(value))) destination("materiais_conflito", id);
+  }
+  const managePrice = form.get("manage_price") === "yes";
+  const normalText = read(form, "regular_price", 30), promoText = read(form, "promotional_price", 30);
+  const start = read(form, "promo_starts_on", 10), end = read(form, "promo_ends_on", 10);
+  const normal = normalText ? moneyToCents(normalText) : null;
+  const promo = promoText ? moneyToCents(promoText) : null;
+  const offerId = read(form, "offer_id", 36), offerVersion = Number(read(form, "offer_version", 10));
+  const hasPrice = Boolean(normalText || promoText || start || end || offerId);
+  if (managePrice && hasPrice && (normal === null || (promoText && promo === null) ||
+    (promo !== null && (promo >= normal || !validDay(start) || !validDay(end) || end < start)) ||
+    (promo === null && Boolean(start || end)))) destination("preco_validacao", id);
+  const priceResult = managePrice && id ? await db.from("commerce_v2_offers")
+    .select("id,version,regular_price_cents,promotional_price_cents,promo_starts_on,promo_ends_on,status")
+    .eq("product_id", id).limit(2) : null;
+  const existingOffer = priceResult?.data?.[0];
+  if (managePrice && (priceResult?.error || (priceResult?.data?.length ?? 0) > 1 ||
+      (existingOffer ? existingOffer.id !== offerId || existingOffer.version !== offerVersion || existingOffer.status !== "draft" : Boolean(offerId)))) {
+    destination("preco_conflito", id);
+  }
+  async function saveExtras(productId: string) {
+    if (managePrice && hasPrice && normal !== null) {
+      const fields = {regular_price_cents: normal, promotional_price_cents: promo,
+        promo_starts_on: promo === null ? null : start, promo_ends_on: promo === null ? null : end};
+      if (existingOffer) {
+        if (Object.entries(fields).some(([key,value]) => existingOffer[key as keyof typeof existingOffer] !== value)) {
+          const {data,error} = await db.from("commerce_v2_offers").update({...fields, version:offerVersion+1,
+            updated_by:userId,updated_at:new Date().toISOString()}).eq("id",offerId).eq("product_id",productId)
+            .eq("version",offerVersion).eq("status","draft").select("id").maybeSingle();
+          if (error || !data) destination("preco_salvar",productId);
+        }
+      } else {
+        const {error} = await db.from("commerce_v2_offers").insert({...fields,product_id:productId,
+          name:(name+" — preço").slice(0,160),status:"draft",currency:"BRL",version:1,created_by:userId,updated_by:userId});
+        if (error) destination("preco_salvar",productId);
+      }
+    }
+    if (added.length) {
+      const {error} = await db.from("commerce_v2_material_product_eligibility").upsert(
+        added.map(material_id=>({product_id:productId,material_id})),
+        {onConflict:"material_id,product_id",ignoreDuplicates:true});
+      if (error) destination("materiais_salvar",productId);
+    }
+    for (const materialId of removed) {
+      const {error} = await db.rpc("commerce_v2_remove_product_material",{p_product_id:productId,p_material_id:materialId});
+      if (error) destination("materiais_salvar",productId);
+    }
+    revalidatePath(route + "/materiais");
+    revalidatePath("/torre/biblioteca/materiais");
+    revalidatePath("/torre/biblioteca/materiais/novo");
+    revalidatePath("/torre/comercio-v2/ofertas");
+  }
   const common = {
     name, product_type: productType,
     description: optional(description),
@@ -106,9 +191,11 @@ export async function saveCommerceV2Product(form: FormData) {
       console.error("Commerce V2 insert:", error?.code);
       destination(error?.code === "23505" ? "duplicado" : "salvar", id);
     }
+    await saveExtras(created.id);
     revalidatePath(route);
     redirect(route + "/novo?editar=" + created.id + "&novo=1" + (productType === "service" ? "" : "#materiais"));
   }
+  if (id) await saveExtras(id);
   revalidatePath(route);
   if (id) revalidatePath(route + "/novo");
   redirect(route + "?salvo=1");

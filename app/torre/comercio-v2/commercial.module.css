@@ -55,3 +55,9 @@
 .formRowTriple>label{min-width:0}
 @media(max-width:860px){.formRowTriple{grid-template-columns:repeat(2,minmax(0,1fr))}.formRowTriple>label:last-child{grid-column:1/-1}}
 @media(max-width:560px){.formRowTriple{grid-template-columns:1fr}.formRowTriple>label:last-child{grid-column:auto}}
+
+/* Seleção de materiais no cadastro de produto, alinhada à Biblioteca. */
+.materialChoices{border:1px solid #d6e0e8;border-radius:10px;padding:18px;min-width:0;display:grid;gap:12px}
+.materialChoices legend{font-weight:750;padding:0 8px}
+.materialChoices label{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600}
+.materialChoices input[type="checkbox"]{width:18px;height:18px;flex:none;padding:0;accent-color:#173c71}

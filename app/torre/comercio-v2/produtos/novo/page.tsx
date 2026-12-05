@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { saveCommerceV2Product, saveProductMaterial } from "../actions";
+import { saveCommerceV2Product } from "../actions";
 import css from "../../commercial.module.css";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
@@ -17,6 +17,12 @@ const messages: Record<string,string> = {
   indisponivel: "Não foi possível localizar este produto para edição.",
   salvar: "Não foi possível salvar as alterações. Tente novamente.",
   servico_materiais: "Desvincule os materiais e desative a entrega antes de alterar o tipo para Serviço.",
+  materiais_validacao: "Confira os materiais selecionados. Serviços não recebem materiais.",
+  materiais_conflito: "Os vínculos mudaram desde que você abriu o cadastro. Confira a seleção atual.",
+  materiais_salvar: "O produto foi salvo, mas nem todos os vínculos puderam ser atualizados. Confira a seleção atual.",
+  preco_validacao: "Confira os valores e as duas datas da promoção. O valor promocional deve ser menor que o normal.",
+  preco_conflito: "O preço foi alterado ou há mais de uma oferta. Confira o cadastro antes de salvar.",
+  preco_salvar: "O produto foi salvo, mas o preço não pôde ser atualizado. Confira os dados atuais.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
 export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string}>}){
@@ -26,17 +32,26 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     .select("id,code,name,product_type,description,delivery_description,sales_page_url")
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
-  const acceptsMaterials = product && product.product_type !== "service";
+  const acceptsMaterials = !product || product.product_type !== "service";
   const materialData = acceptsMaterials ? await Promise.all([
     db.from("commerce_v2_materials").select("id,title,is_archived,available_to_student").order("title").limit(500),
-    db.from("commerce_v2_material_product_eligibility").select("material_id").eq("product_id", product.id),
-    db.from("commerce_v2_product_materials").select("material_id,release_mode,release_date").eq("product_id", product.id),
+    product ? db.from("commerce_v2_material_product_eligibility").select("material_id").eq("product_id", product.id) : Promise.resolve({data:[],error:null}),
+    product ? db.from("commerce_v2_product_materials").select("material_id,release_mode,release_date").eq("product_id", product.id) : Promise.resolve({data:[],error:null}),
   ]) : null;
   const [catalog, links, schedules] = materialData ?? [];
-  const linkedIds = new Set(links?.data?.map(link => link.material_id));
+  const linkedIds = new Set<string>(links?.data?.map(link => link.material_id));
   const scheduleByMaterial = new Map(schedules?.data?.map(row => [row.material_id, row]));
   const linked = (catalog?.data ?? []).filter(material => linkedIds.has(material.id));
-  const available = (catalog?.data ?? []).filter(material => !material.is_archived && !linkedIds.has(material.id));
+  const choices = (catalog?.data ?? []).filter(material => !material.is_archived || linkedIds.has(material.id));
+  const materialsReady = acceptsMaterials && !catalog?.error && !links?.error && !schedules?.error &&
+    [...linkedIds].every(id=>choices.some(material=>material.id===id));
+  const priceResult = product ? await db.from("commerce_v2_offers")
+    .select("id,version,regular_price_cents,promotional_price_cents,promo_starts_on,promo_ends_on").eq("product_id",product.id).limit(2) : null;
+  const priceReady = !priceResult?.error && (priceResult?.data?.length ?? 0)<=1;
+  const offer = priceResult?.data?.[0];
+  const priceText=(cents:number|null|undefined)=>cents==null?"":(cents/100).toFixed(2).replace(".",",");
+  const history = offer && priceReady ? await db.from("commerce_v2_offer_revisions")
+    .select("id,version,regular_price_cents,promotional_price_cents,saved_at").eq("offer_id",offer.id).order("version",{ascending:false}).limit(50) : null;
 
   return <main className={css.page}>
     <header className={css.header}><div><p className={css.eyebrow}>TORRE · ÁREA COMERCIAL · PRODUTOS</p>
@@ -59,48 +74,55 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         <label>Descrição<textarea name="description" rows={5} maxLength={8000} defaultValue={product?.description??""}/></label>
         <label>Descrição da entrega<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""}/></label>
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
-        <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem modifica o checkout.</p>
+        <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem habilita vendas automaticamente.</p>
+        <h2>Preços e ofertas</h2>
+        {priceReady ? <>
+          <input type="hidden" name="manage_price" value="yes"/>
+          <input type="hidden" name="offer_id" value={offer?.id??""}/>
+          <input type="hidden" name="offer_version" value={offer?.version??1}/>
+          <div className={css.formRowBalanced}>
+            <label>Preço normal (R$)<input name="regular_price" inputMode="decimal" placeholder="0,00" defaultValue={priceText(offer?.regular_price_cents)}/></label>
+            <label>Preço promocional (R$) — opcional<input name="promotional_price" inputMode="decimal" placeholder="0,00" defaultValue={priceText(offer?.promotional_price_cents)}/></label>
+          </div>
+          <div className={css.formRowBalanced}>
+            <label>Início da promoção<input type="date" name="promo_starts_on" defaultValue={offer?.promo_starts_on??""}/></label>
+            <label>Fim da promoção<input type="date" name="promo_ends_on" defaultValue={offer?.promo_ends_on??""}/></label>
+          </div>
+          <p className={css.note}>Para cadastrar promoção, informe o valor promocional e as duas datas. Para produtos conectados, o preço vigente será consultado pelo checkout. Não habilita vendas automaticamente.</p>
+        </> : <p role="alert" className={css.error}>Não foi possível consultar uma oferta única. Os preços permanecerão inalterados.</p>}
+        {acceptsMaterials && <fieldset className={css.materialChoices} id="materiais">
+          <legend>Quais materiais fazem parte deste produto?</legend>
+          <p className={css.note}>Opcional. Marque os materiais da Biblioteca. Os vínculos serão atualizados também em Meus Materiais ao salvar. Desmarcar retira a programação de entrega deste produto.</p>
+          {materialsReady ? <>
+            <input type="hidden" name="manage_materials" value="yes"/>
+            {[...linkedIds].map(id=><input key={id} type="hidden" name="original_material_ids" value={id}/>)}
+            {choices.map(material=><label key={material.id}>
+              <input type="checkbox" name="eligible_material_ids" value={material.id} defaultChecked={linkedIds.has(material.id)}/>
+              <span>{material.title}{material.is_archived?" (arquivado)":!material.available_to_student?" (indisponível para aluno)":""}</span>
+            </label>)}
+            {!choices.length && <p className={css.note}>Nenhum material disponível na Biblioteca.</p>}
+          </> : <p role="alert" className={css.error}>Não foi possível consultar todos os vínculos. Os materiais permanecerão inalterados.</p>}
+        </fieldset>}
         <div className={css.actions}><button type="submit">Salvar produto</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
       </form>
     </section>}
-    {q.novo === "1" && !acceptsMaterials && <p className={css.message} role="status">Serviço salvo.</p>}
-    {acceptsMaterials && <section className={css.section} id="materiais">
+    {q.novo === "1" && <p className={css.message} role="status">Produto salvo.</p>}
+    {history && <section className={css.section}><h2>Histórico de preços</h2>
+      {history.error ? <p className={css.error}>Não foi possível consultar o histórico.</p> :
+        <ol>{(history.data??[]).map(row=><li key={row.id}>Versão {row.version} · {new Date(row.saved_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · R$ {priceText(row.regular_price_cents)}{row.promotional_price_cents!==null?" · Promoção R$ "+priceText(row.promotional_price_cents):""}</li>)}</ol>}
+    </section>}
+    {product && acceptsMaterials && <section className={css.section}>
       <h2>Materiais relacionados</h2>
-      <p className={css.note}>Os vínculos salvos aqui também aparecem em Meus Materiais. Para liberar os arquivos aos compradores, configure as entregas.</p>
-      {q.novo === "1" && <p className={css.message} role="status">Produto salvo. Você já pode adicionar materiais.</p>}
-      {q.materiais === "salvo" && <p className={css.message} role="status">Vínculo atualizado.</p>}
-      {q.materiais === "erro" && <p className={css.error} role="alert">Não foi possível atualizar o vínculo. Confira o material e tente novamente.</p>}
-      {catalog?.error || links?.error || schedules?.error ? <p className={css.error} role="alert">Não foi possível consultar os materiais.</p> : <>
-        {available.length > 0 && <form action={saveProductMaterial} className={css.form}>
-          <input type="hidden" name="product_id" value={product.id}/>
-          <input type="hidden" name="operation" value="add"/>
-          <label>Escolher material<select name="material_id" defaultValue="" required>
-            <option value="" disabled>Selecione um material</option>
-            {available.map(material => <option key={material.id} value={material.id}>{material.title}</option>)}
-          </select></label>
-          <div><button type="submit">Vincular material</button></div>
-        </form>}
-        {linked.length > 0 ? <div className={css.tableScroll}><table className={css.table}>
-          <thead><tr><th>Material</th><th>Liberação</th><th>Ação</th></tr></thead>
-          <tbody>{linked.map(material => {
-            const scheduled = scheduleByMaterial.get(material.id);
-            const release = scheduled?.release_mode === "after_payment" ? "Após pagamento confirmado" :
-              scheduled?.release_date ? "A partir de " + scheduled.release_date.split("-").reverse().join("/") : "Sem programação";
-            return <tr key={material.id}>
-              <td>{material.title}</td>
-              <td>{material.is_archived ? "Arquivado" : !material.available_to_student ? "Indisponível para aluno" : release}</td>
-              <td><form action={saveProductMaterial}>
-                <input type="hidden" name="product_id" value={product.id}/>
-                <input type="hidden" name="material_id" value={material.id}/>
-                <input type="hidden" name="operation" value="remove"/>
-                <button className={css.secondary} type="submit" aria-label={`Desvincular ${material.title}`}>Desvincular</button>
-              </form></td>
-            </tr>;
-          })}</tbody>
-        </table></div> : <p className={css.note}>Nenhum material vinculado.</p>}
-        <p className={css.note}>Desvincular um material também retira a programação dele neste produto.</p>
-        <Link className={css.secondary} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}`}>Configurar entregas</Link>
-      </>}
+      {linked.length ? <div className={css.tableScroll}><table className={css.table}>
+        <thead><tr><th>Material</th><th>Liberação</th></tr></thead>
+        <tbody>{linked.map(material=>{
+          const scheduled=scheduleByMaterial.get(material.id);
+          const release=scheduled?.release_mode==="after_payment"?"Após pagamento confirmado":scheduled?.release_date?"A partir de "+scheduled.release_date.split("-").reverse().join("/"):"Sem programação";
+          return <tr key={material.id}><td>{material.title}</td><td>{material.is_archived?"Arquivado":!material.available_to_student?"Indisponível para aluno":release}</td></tr>;
+        })}</tbody>
+      </table></div> : <p className={css.note}>Nenhum material vinculado.</p>}
+      <p className={css.note}>Vincular não libera automaticamente os arquivos aos compradores.</p>
+      <Link className={css.secondary} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}`}>Configurar entregas</Link>
     </section>}
   </main>;
 }
