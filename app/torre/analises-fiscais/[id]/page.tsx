@@ -8,7 +8,6 @@ import {sendFiscalAnalysisQuote} from "../send-quote-action";
 import {sendFiscalAdminMessage,updateFiscalServiceStatus,uploadFiscalAdminFile} from "../service-actions";
 import {quoteUrl,whatsappQuoteUrl,fiscalQuoteTokenReady} from "@/lib/fiscal/analysis-quote-links";
 import css from "../../comercio-v2/commercial.module.css";
-import {fiscalProposalExpiresLabel} from "@/lib/fiscal/proposal-validity";
 import {fiscalRequestLabel,fiscalEventLabel} from "@/lib/fiscal/analysis-torre-labels";
 import TorreQuoteInline from "./TorreQuoteInline";
 
@@ -22,7 +21,6 @@ type Quote={id:string;version:number;status:string;email_sent_at:string|null;amo
 type Message={id:string;sender_role:string;body:string;created_at:string};
 type Attachment={id:string;original_filename:string;size_bytes:number;created_at:string;visible_to_client:boolean;uploaded_by_role:string;media_type:string};
 type Event={id:string;event_type:string;created_at:string};
-const money=(n:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(n/100);
 const date=(v:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(v));
 const errors:Record<string,string>={
  validacao:"Confira os campos da Proposta e informe um valor positivo.",
