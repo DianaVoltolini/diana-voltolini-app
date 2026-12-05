@@ -1,47 +1,104 @@
 "use client";
-import { useMemo, useState } from "react";
+
+import { useState } from "react";
 import Link from "next/link";
 import styles from "./library.module.css";
 
 export type FiscalLibraryArticle = {
- id: string; slug: string; title: string; summary: string | null;
- category: string | null; published_at: string | null; visibility?: string; delivery_type?: string | null;
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  category: string | null;
+  published_at: string | null;
+  visibility?: string;
+  delivery_type?: string | null;
 };
-type Props = { articles: FiscalLibraryArticle[]; initialDelivery?:string };
-const categories = ["Todos","Atualizações fiscais","NF-e e XML","IBS e CBS","ICMS e DIFAL","Checklists e guias","Agenda fiscal"];
-const date=(v:string|null)=>v?new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo"}).format(new Date(v)):"Material disponível";
-export default function FiscalLibrary({articles,initialDelivery="todos"}:Props){
- const types=[{id:"todos",label:"Todos os conteúdos",desc:"Pesquise todo o acervo"},{id:"radar",label:"Radar Fiscal",desc:"Atualizações e impactos"},{id:"oficina",label:"Oficina Fiscal",desc:"Casos e cálculos"},{id:"biblioteca",label:"Biblioteca exclusiva",desc:"Acervo de consulta"},{id:"checklist",label:"Checklists",desc:"Roteiros de conferência"}];
- const [delivery,setDelivery]=useState(types.some(t=>t.id===initialDelivery)?initialDelivery:"todos");
- const [category,setCategory]=useState("Todos");
- const [search,setSearch]=useState("");
- const available=useMemo(()=>Array.from(new Set(articles.map(a=>a.category?.trim()).filter((x):x is string=>Boolean(x)))),[articles]);
- const filters=categories.filter(c=>c==="Todos"||available.some(a=>a.toLowerCase()===c.toLowerCase()));
- for(const cat of available){if(!filters.some(x=>x.toLowerCase()===cat.toLowerCase()))filters.push(cat);}
- const shown=articles.filter(a=>(delivery==="todos"||a.delivery_type===delivery)&&(category==="Todos"||a.category?.toLowerCase()===category.toLowerCase())&&
-  [a.title,a.summary??"",a.category??""].join(" ").toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")));
- const featured=shown[0];
- return <div className={styles.library}>
-   <nav className={styles.deliveryNav} aria-label="Tipos de entrega">{types.map(t=><button type="button" key={t.id} className={delivery===t.id?styles.deliverySelected:styles.deliveryOption} onClick={()=>{setDelivery(t.id);setCategory("Todos");}} aria-pressed={delivery===t.id}><strong>{t.label}</strong><small>{t.desc}</small></button>)}</nav>
-   {featured&&<section className={styles.feature}>
-    <div><p className={styles.kicker}>EM DESTAQUE · {featured.category||"Fiscal na Prática"}</p>
-    <h2>{featured.title}</h2><p>{featured.summary||"Confira o conteúdo e as orientações práticas desta edição."}</p>
-    <span className={styles.date}>Publicado em {date(featured.published_at)}</span></div>
-    <Link className={styles.featureLink} href={`/painel/assinatura/${featured.slug}`}>Ler análise <span aria-hidden="true">→</span></Link>
-   </section>}
-   <section className={styles.heading}><div><p className={styles.kicker}>BIBLIOTECA FISCAL</p><h2>Explore os conteúdos</h2><p>Pesquise por assunto, categoria ou tipo de entrega.</p></div><span className={styles.count}>{shown.length} {shown.length===1?"conteúdo encontrado":"conteúdos encontrados"}</span></section>
-   <div className={styles.controls}>
-     <label className={styles.searchLabel} htmlFor="fiscal-search">Pesquisar publicações
-      <input id="fiscal-search" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pesquise por assunto, imposto ou palavra-chave..." />
-     </label>
-   </div>
-   <div className={styles.filters} aria-label="Filtrar por categoria">
-    {filters.map(c=><button type="button" key={c} className={category===c?styles.selected:styles.filter} onClick={()=>setCategory(c)} aria-pressed={category===c}>{c}</button>)}
-   </div>
-   {shown.length>0?<div className={styles.grid}>{shown.map(a=><article key={a.id} className={styles.card}>
-    <span className={styles.category}>{a.category||"Atualização fiscal"} · {a.visibility==="public"?"Gratuito":"Assinante"}</span>
-    <h3>{a.title}</h3><p>{a.summary||"Acesse esta publicação para consultar as informações completas."}</p>
-    <div className={styles.cardFoot}><time>{date(a.published_at)}</time><Link href={`/painel/assinatura/${a.slug}`}>Ler conteúdo →</Link></div>
-   </article>)}</div>:<div className={styles.empty}><h3>{articles.length?"Nenhuma publicação encontrada":"A biblioteca está sendo preparada"}</h3><p>{articles.length?"Experimente outro termo de pesquisa ou categoria.":"Os primeiros conteúdos exclusivos serão publicados aqui, após revisão das fontes e informações fiscais."}</p></div>}
- </div>;
+
+type Props = { articles: FiscalLibraryArticle[]; initialDelivery?: string };
+
+const types = [
+  { id: "todos", label: "Todos os tipos" },
+  { id: "radar", label: "Radar Fiscal" },
+  { id: "oficina", label: "Oficina Fiscal" },
+  { id: "biblioteca", label: "Biblioteca exclusiva" },
+  { id: "checklist", label: "Checklists" },
+];
+
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" });
+const date = (value: string) => dateFormat.format(new Date(value));
+const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+
+export default function FiscalLibrary({ articles, initialDelivery = "todos" }: Props) {
+  const [delivery, setDelivery] = useState(types.some(type => type.id === initialDelivery) ? initialDelivery : "todos");
+  const [category, setCategory] = useState("");
+  const [search, setSearch] = useState("");
+
+  const categories = new Map<string, string>();
+  for (const article of articles) {
+    const label = article.category?.trim();
+    if (label) categories.set(normalize(label), label);
+  }
+
+  const terms = normalize(search.trim()).split(/\s+/).filter(Boolean);
+  const shown = articles.filter(article => {
+    const searchable = normalize([article.title, article.summary, article.category].join(" "));
+    return (delivery === "todos" || article.delivery_type === delivery) &&
+      (!category || normalize(article.category?.trim() ?? "") === category) &&
+      terms.every(term => searchable.includes(term));
+  });
+
+  return <div className={styles.library}>
+    {articles.length > 0 && <section aria-labelledby="fiscal-recentes">
+      <h2 className={styles.libraryTitle} id="fiscal-recentes">Últimas entregas</h2>
+      <ul className={styles.recentList}>
+        {articles.slice(0, 3).map(article => <li key={article.id}>
+          <div className={styles.recentMeta}>
+            <span>{types.find(type => type.id === article.delivery_type)?.label ?? article.category ?? "Fiscal na Prática"}</span>
+            {article.published_at && <time dateTime={article.published_at}>{date(article.published_at)}</time>}
+          </div>
+          <h3><Link href={`/painel/assinatura/${article.slug}`}>{article.title}</Link></h3>
+          {article.summary && <p>{article.summary}</p>}
+        </li>)}
+      </ul>
+    </section>}
+
+    <section className={styles.catalog} aria-labelledby="fiscal-biblioteca">
+      <h2 className={styles.libraryTitle} id="fiscal-biblioteca">Buscar na biblioteca</h2>
+      <div className={styles.libraryControls}>
+        <label className={styles.searchLabel}>Pesquisar publicações
+          <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+            placeholder="Ex.: devolução, ICMS-ST, cClassTrib" />
+        </label>
+        <label className={styles.searchLabel}>Tipo de entrega
+          <select value={delivery} onChange={event => setDelivery(event.target.value)}>
+            {types.map(type => <option key={type.id} value={type.id}>{type.label}</option>)}
+          </select>
+        </label>
+        <label className={styles.searchLabel}>Categoria
+          <select value={category} onChange={event => setCategory(event.target.value)}>
+            <option value="">Todas as categorias</option>
+            {[...categories].sort(([, a], [, b]) => a.localeCompare(b, "pt-BR")).map(([key, label]) =>
+              <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className={styles.resultCount} role="status">
+        {shown.length} {shown.length === 1 ? "publicação encontrada" : "publicações encontradas"}
+      </p>
+
+      {shown.length > 0 ? <div className={styles.grid}>{shown.map(article => <article key={article.id} className={styles.card}>
+        <span className={styles.category}>{article.category || "Atualização fiscal"} · {article.visibility === "public" ? "Gratuito" : "Assinante"}</span>
+        <h3>{article.title}</h3>
+        {article.summary && <p>{article.summary}</p>}
+        <div className={styles.cardFoot}>
+          {article.published_at && <time dateTime={article.published_at}>{date(article.published_at)}</time>}
+          <Link href={`/painel/assinatura/${article.slug}`} aria-label={`Ler: ${article.title}`}>Ler conteúdo →</Link>
+        </div>
+      </article>)}</div> : <div className={styles.empty}>
+        <h3>{articles.length ? "Nenhuma publicação encontrada" : "A biblioteca está sendo preparada"}</h3>
+        {articles.length > 0 && <p>Experimente outro termo ou ajuste os filtros.</p>}
+      </div>}
+    </section>
+  </div>;
 }
