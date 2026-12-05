@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 const base = "/torre/biblioteca/materiais";
 const bucket = "commerce-v2-materials";
 const maxFile = 25 * 1024 * 1024;
-const maxRequest = 26 * 1024 * 1024;
+const maxRequest = 31 * 1024 * 1024;
 const extensions: Record<string, string[]> = {
   pdf: ["application/pdf"],
   docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
@@ -61,6 +61,9 @@ export async function POST(request: NextRequest) {
   const eligibleProductIds = [...new Set(form.getAll("eligible_product_ids").map(value=>String(value)))];
   const uploaded = form.get("file");
   const file = uploaded instanceof File && uploaded.size > 0 ? uploaded : null;
+  const uploadedCover = form.get("cover");
+  const cover = uploadedCover instanceof File && uploadedCover.size > 0 ? uploadedCover : null;
+  const removeCover = form.get("remove_cover") === "yes";
   if ((id && !uuid.test(id)) ||
     eligibleProductIds.length > 100 ||
     eligibleProductIds.some(value=>!uuid.test(value)) ||
@@ -68,6 +71,9 @@ export async function POST(request: NextRequest) {
     !/^[a-z][a-z0-9_]{1,29}$/.test(category) || !/^[a-z][a-z0-9_]{1,39}$/.test(subjectCode)) {
     return back("erro", "validacao");
   }
+  const coverExtensions:Record<string,string>={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"};
+  if(cover&&(!coverExtensions[cover.type]||cover.size>5*1024*1024||cover.name.length>255))
+    return back("erro","capa");
   let ext = "";
   if (file) {
     ext = file.name.split(".").at(-1)?.toLowerCase() ?? "";
@@ -92,7 +98,7 @@ export async function POST(request: NextRequest) {
   }
 
   const existingResult = id ? await db.from("commerce_v2_materials")
-    .select("id,product_id,storage_path,original_filename,subject_code").eq("id", id).eq("is_archived", false).maybeSingle() : null;
+    .select("id,product_id,storage_path,original_filename,cover_path,subject_code").eq("id", id).eq("is_archived", false).maybeSingle() : null;
   if(!allowedType.is_active){
     if(!id)return back("erro","tipo");
     const {data:existingType,error:existingTypeError}=await db.from("commerce_v2_materials")
@@ -114,7 +120,9 @@ export async function POST(request: NextRequest) {
     ?previousProductId:(eligibleProductIds[0]??null);
 
   let path: string | null = null;
+  let coverPath: string | null = null;
   let fileFields: Record<string, string | number> = {};
+  let coverFields: Record<string, string | null> = {};
   if (file) {
     path = (productId ?? "biblioteca") + "/" + crypto.randomUUID() + "." + ext;
     const { error } = await db.storage.from(bucket)
@@ -131,10 +139,24 @@ export async function POST(request: NextRequest) {
     };
   }
 
+  if(cover){
+    coverPath="covers/"+crypto.randomUUID()+"."+coverExtensions[cover.type];
+    const {error}=await db.storage.from(bucket).upload(coverPath,await cover.arrayBuffer(),
+      {contentType:cover.type,upsert:false});
+    if(error){
+      if(path)await db.storage.from(bucket).remove([path]);
+      console.error("Commerce V2 cover upload:",error.message);
+      return back("erro","upload");
+    }
+    coverFields={cover_path:coverPath};
+  }else if(removeCover&&existingResult?.data?.cover_path){
+    coverFields={cover_path:null};
+  }
+
   const values = {
     title, description, category, subject_code:subjectCode, product_id:productId,
     available_to_student: availableToStudent, updated_by: userId,
-    updated_at: new Date().toISOString(), ...fileFields,
+    updated_at: new Date().toISOString(), ...fileFields, ...coverFields,
   };
   const result = id
     ? await db.from("commerce_v2_materials").update(values).eq("id", id)
@@ -144,6 +166,7 @@ export async function POST(request: NextRequest) {
       }).select("id").maybeSingle();
   if (result.error || !result.data) {
     if (path) await db.storage.from(bucket).remove([path]);
+    if (coverPath) await db.storage.from(bucket).remove([coverPath]);
     console.error("Commerce V2 save:", result.error?.code);
     return back("erro", "salvar");
   }
@@ -178,6 +201,11 @@ export async function POST(request: NextRequest) {
     if(removeLinksError)return back("erro","salvar");
   }
 
+  const previousCoverPath=existingResult?.data?.cover_path;
+  if((coverPath||removeCover)&&previousCoverPath&&previousCoverPath!==coverPath){
+    const {error}=await db.storage.from(bucket).remove([previousCoverPath]);
+    if(error)console.error("Commerce V2 cover cleanup:",error.message);
+  }
   const previousPath = existingResult?.data?.storage_path;
   if (path && previousPath && previousPath !== path) {
     const { error } = await db.storage.from(bucket).remove([previousPath]);
