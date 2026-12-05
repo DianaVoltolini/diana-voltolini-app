@@ -5,12 +5,12 @@ import vm from "node:vm";
 import ts from "typescript";
 
 const read=(p)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const module={exports:{}};
+const compiledModule={exports:{}};
 const transpiled=ts.transpileModule(read("lib/fiscal/analysis-operational-stage.ts"),{
  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}
 }).outputText;
-vm.runInNewContext(transpiled,{exports:module.exports,module,Date});
-const stage=module.exports.fiscalAnalysisStage;
+vm.runInNewContext(transpiled,{exports:compiledModule.exports,module:compiledModule,Date});
+const stage=compiledModule.exports.fiscalAnalysisStage;
 const time=Date.parse("2026-12-05T13:00:00.000Z");
 const base={requestStatus:"received",paidAt:null,latestQuote:null,orderStatus:null,deliveryReady:false,now:time};
 const q=(valid_until,order_id=null,status="sent")=>({valid_until,order_id,status});

@@ -87,3 +87,7 @@
 .overviewCard h3 { margin: 0; font: 700 20px/1.25 Georgia, serif; }
 .overviewCard p { margin: 0 0 6px; color: #526579; font-size: 14px; }
 .overviewCard a { margin-top: auto; color: #765410; font-weight: 750; align-self: flex-start; }
+
+.billingAnchor { scroll-margin-top: 110px; }
+details.subscriptionCard > summary { cursor: pointer; }
+details.subscriptionCard[open] > summary { margin-bottom: 16px; }

@@ -3,6 +3,7 @@ const nextConfig = {
   reactStrictMode: true,
   async redirects() {
     return [
+      { source: "/painel/assinatura/gerenciar", destination: "/painel/minha-assinatura", permanent: false },
       {
         source: "/torre/comercio-v2/materiais/:path*",
         destination: "/torre/biblioteca/materiais/:path*",

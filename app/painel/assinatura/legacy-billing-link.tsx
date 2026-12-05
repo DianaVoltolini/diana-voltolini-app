@@ -7,7 +7,7 @@ export default function LegacyBillingLink() {
     function moveToBilling() {
       const {hash, search} = window.location;
       if (hash === "#renovacao" || hash === "#cobrancas") {
-        window.location.replace("/painel/assinatura/gerenciar" + search + hash);
+        window.location.replace("/painel/minha-assinatura" + search + hash);
       }
     }
 
