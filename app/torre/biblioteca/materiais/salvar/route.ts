@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
   if(subjectError||!subject)return back("erro","categoria");
   if(eligibleProductIds.length){
     const {data:allowedProducts,error:allowedError}=await db.from("commerce_v2_products")
-      .select("id").in("id",eligibleProductIds);
+      .select("id").in("id",eligibleProductIds).neq("product_type","service");
     if(allowedError || (allowedProducts??[]).length!==eligibleProductIds.length)
       return back("erro","produto");
   }

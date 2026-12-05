@@ -16,6 +16,7 @@ const messages: Record<string,string> = {
   codigo_consulta: "Não foi possível conferir os vínculos do código. Nenhuma alteração foi realizada.",
   indisponivel: "Não foi possível localizar este produto para edição.",
   salvar: "Não foi possível salvar as alterações. Tente novamente.",
+  servico_materiais: "Desvincule os materiais e desative a entrega antes de alterar o tipo para Serviço.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
 export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string}>}){
@@ -25,7 +26,8 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     .select("id,code,name,product_type,description,delivery_description,sales_page_url")
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
-  const materialData = product ? await Promise.all([
+  const acceptsMaterials = product && product.product_type !== "service";
+  const materialData = acceptsMaterials ? await Promise.all([
     db.from("commerce_v2_materials").select("id,title,is_archived,available_to_student").order("title").limit(500),
     db.from("commerce_v2_material_product_eligibility").select("material_id").eq("product_id", product.id),
     db.from("commerce_v2_product_materials").select("material_id,release_mode,release_date").eq("product_id", product.id),
@@ -55,13 +57,14 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
           <label>Nome do produto<input name="name" required minLength={3} maxLength={180} placeholder="Nome do produto" defaultValue={product?.name??""}/></label>
         </div>
         <label>Descrição<textarea name="description" rows={5} maxLength={8000} defaultValue={product?.description??""}/></label>
-        <label>O que será entregue<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""} placeholder="Ex.: e-book, aula ao vivo e exercícios."/></label>
+        <label>Descrição da entrega<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""}/></label>
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
         <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem modifica o checkout.</p>
         <div className={css.actions}><button type="submit">Salvar produto</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
       </form>
     </section>}
-    {product && <section className={css.section} id="materiais">
+    {q.novo === "1" && !acceptsMaterials && <p className={css.message} role="status">Serviço salvo.</p>}
+    {acceptsMaterials && <section className={css.section} id="materiais">
       <h2>Materiais relacionados</h2>
       <p className={css.note}>Os vínculos salvos aqui também aparecem em Meus Materiais. Para liberar os arquivos aos compradores, configure as entregas.</p>
       {q.novo === "1" && <p className={css.message} role="status">Produto salvo. Você já pode adicionar materiais.</p>}

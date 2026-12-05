@@ -34,7 +34,7 @@ export async function saveStudentDelivery(form:FormData){
      (mode==="scheduled"&&!validCivilDate(date)))go(productId,"erro=validacao");
   const db=getSupabaseAdmin();
   const [{data:product,error:productError},{data:material,error:materialError}]=await Promise.all([
-    db.from("commerce_v2_products").select("id").eq("id",productId).maybeSingle(),
+    db.from("commerce_v2_products").select("id").eq("id",productId).neq("product_type","service").maybeSingle(),
     db.from("commerce_v2_materials").select("id,storage_path").eq("id",materialId)
       .eq("is_archived",false).eq("available_to_student",true).maybeSingle(),
   ]);
@@ -77,7 +77,7 @@ export async function linkSalesProduct(form:FormData) {
     go(productId,"erro=validacao");
   const db=getSupabaseAdmin();
   const {data:adminProduct,error:adminError}=await db.from("commerce_v2_products")
-    .select("id,code,student_delivery_active").eq("id",productId).maybeSingle();
+    .select("id,code,student_delivery_active").eq("id",productId).neq("product_type","service").maybeSingle();
   if(adminError||!adminProduct)go(productId,"erro=produto");
   if(adminProduct.student_delivery_active)go(productId,"erro=desativar");
   if(salesProductId){
@@ -102,7 +102,7 @@ export async function setStudentDeliveryActive(form:FormData){
   if(!uuid.test(productId))go(productId,"erro=validacao");
   const db=getSupabaseAdmin();
   const {data:product,error:productError}=await db.from("commerce_v2_products")
-    .select("code,sales_product_id").eq("id",productId).maybeSingle();
+    .select("code,sales_product_id").eq("id",productId).neq("product_type","service").maybeSingle();
   if(productError||!product)go(productId,"erro=produto");
   if(activate){
     if(!product.sales_product_id)go(productId,"erro=vinculo");

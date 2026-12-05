@@ -18,7 +18,7 @@ export default async function DeliveryMaterials({searchParams}:{searchParams:Pro
   const query=await searchParams;
   const db=getSupabaseAdmin();
   const {data:products,error:productsError}=await db.from("commerce_v2_products")
-    .select("id,name,code,sales_product_id,student_delivery_active").order("name").limit(500);
+    .select("id,name,code,sales_product_id,student_delivery_active").neq("product_type","service").order("name").limit(500);
   const catalog=(products??[]) as Product[];
   const selected=catalog.find(p=>p.id===query.produto)??null;
   const [{data:materials,error:materialsError},{data:linked,error:linkedError},
