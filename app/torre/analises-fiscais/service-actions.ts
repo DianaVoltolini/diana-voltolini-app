@@ -97,6 +97,11 @@ async function upload(role:Role,form:FormData){
  const {userId,request}=await access(role,id);
  if(!request.paid_at||!FISCAL_ACTIVE_STATUSES.includes(request.status as typeof FISCAL_ACTIVE_STATUSES[number]))fail(role,id,"situacao");
  const file=form.get("document");
+ if(role==="admin"&&form.get("visible_to_client")==="yes"){
+  const db=getSupabaseAdmin();
+  const [info,existing]=await Promise.all([db.from("fiscal_analysis_complementary").select("request_id").eq("request_id",id).maybeSingle(),db.from("fiscal_analysis_attachments").select("id").eq("request_id",id).eq("uploaded_by_role","admin").eq("visible_to_client",true).in("media_type",["application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"]).limit(1)]);
+  if(info.error||existing.error||(!info.data&&!existing.data?.length))fail(role,id,"complemento_pendente");
+ }
  if(!(file instanceof File)||!file.size||file.size>FISCAL_MAX_FILE_BYTES)fail(role,id,"arquivo");
  const ext=FISCAL_ALLOWED_TYPES.get(file.type);
  if(!ext)fail(role,id,"tipo");
