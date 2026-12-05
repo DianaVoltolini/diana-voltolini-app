@@ -14,7 +14,7 @@ export default async function EditLanding({searchParams}:{searchParams:Promise<{
  const {data:emailModels}=data?await db.from("marketing_email_templates")
   .select("id,name,active,auto_enabled,audience_kind,kind,interest,subject,body").eq("landing_id",data.id):{data:[]};
  const {data:materials,error:materialsError}=await db.from("commerce_v2_materials")
-  .select("id,title,original_filename").eq("file_mime","application/pdf").eq("is_archived",false)
+  .select("id,title,original_filename,cover_path").eq("file_mime","application/pdf").eq("is_archived",false)
   .not("storage_path","is",null).order("title").limit(500);
  const delivery=data?await resolveLandingMaterial(db,data):null;
  const readyModels=(emailModels??[]).filter(m=>m.active&&m.auto_enabled&&m.audience_kind==="leads"&&m.kind==="manual"&&!m.interest&&m.subject?.trim()&&m.body?.trim());
