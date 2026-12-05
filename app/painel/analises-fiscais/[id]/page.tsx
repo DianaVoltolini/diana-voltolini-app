@@ -8,6 +8,7 @@ import {submitFiscalAnalysisFeedback} from "../feedback-action";
 import {FiscalContractScope} from "../FiscalContractScope";
 import {submitFiscalComplementary} from "../complementary-action";
 import {FISCAL_UFS,FISCAL_REGIMES} from "@/lib/fiscal/analysis-complementary";
+import FiscalAnalysisReport from "@/components/fiscal-analysis-report";
 import styles from "./service.module.css";
 
 export const metadata:Metadata={title:"Análise Fiscal Individual | Diana Voltolini",robots:{index:false,follow:false}};
@@ -33,6 +34,7 @@ export default async function FiscalClientService({params,searchParams}:Props){
   db.from("fiscal_analysis_feedback").select("rating,comment,allow_publication,created_at").eq("request_id",id).eq("user_id",found.uid).maybeSingle()
  ]);
  const {data:initialInfo,error:initialInfoError}=await db.from("fiscal_analysis_complementary").select("city,uf,tax_regime,details").eq("request_id",id).eq("user_id",found.uid).maybeSingle();
+ const {data:report,error:reportError}=await db.from("fiscal_analysis_reports").select("title,body,published_at").eq("request_id",id).not("published_at","is",null).maybeSingle();
  const item=found.request;
  const contractedQuote=quotes?.find(q=>q.status==="accepted")??quotes?.[0]??null;
  const canReply=["paid","in_progress","awaiting_client"].includes(item.status);
@@ -43,7 +45,7 @@ export default async function FiscalClientService({params,searchParams}:Props){
  const extras=(files??[] as Attachment[]).filter(x=>!(x.uploaded_by_role==="admin"&&deliveryTypes.includes(x.media_type)));
  const delivered=deliveries.length>0;
  const current=completed?feedback?6:5:delivered?4:needsInfo?3:2;
- const explanation=completed?delivered?"Sua análise foi concluída e está disponível para consulta e download.":"Serviço concluído. Consulte os documentos compartilhados.":
+ const explanation=completed?(delivered||report)?"Sua análise foi concluída e está disponível para consulta e download.":"Serviço concluído. Consulte os documentos compartilhados.":
    initialPending?"Preencha as informações complementares para iniciarmos a análise.":needsInfo?"Precisamos de informações complementares para continuar a análise. Consulte a mensagem da equipe e envie sua resposta ou documentos abaixo.":
    delivered?"A análise foi disponibilizada. Você pode consultar o documento na seção de entrega.":
    "Sua análise está sendo preparada. Se precisarmos de informações adicionais, você verá a solicitação nesta página.";
@@ -114,6 +116,8 @@ export default async function FiscalClientService({params,searchParams}:Props){
     </li>)}</ul>}
   </section>
 
+  {reportError&&completed&&<p className={styles.error}>Não foi possível consultar a análise publicada.</p>}
+  {report&&<section className={styles.panel}><h2>Relatório técnico individualizado</h2><FiscalAnalysisReport title={report.title} body={report.body} protocol={item.protocol??id.slice(0,8)} publishedAt={report.published_at}/></section>}
   <details className={styles.details}>
    <summary>O que foi contratado</summary>
    <div className={styles.detailsContent}>
