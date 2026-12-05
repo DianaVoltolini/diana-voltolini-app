@@ -42,7 +42,9 @@ test("painel prioriza ação única e não expõe formulários desnecessários",
  assert.match(detail,/canComplete&&/);
  assert.match(detail,/name="visible_to_client" value="yes"/);
  assert.match(detail,/<details className=\{ui\.support\}>/);
- assert.doesNotMatch(detail,/sendFiscalAdminMessage|Proposta e contratação são etapas separadas/);
+ assert.doesNotMatch(detail,/Proposta e contratação são etapas separadas/);
+ assert.match(detail,/Atendimento individual — mensagens existentes/);
+ assert.match(detail,/sendFiscalAdminMessage/);
  assert.doesNotMatch(listing,/Implantação controlada|Preparação para operação|Visualizar telas demonstrativas/);
  assert.match(listing,/className=\{styles\.summary\}/);
 });
