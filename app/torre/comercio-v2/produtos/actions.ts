@@ -63,8 +63,18 @@ export async function saveCommerceV2Product(form: FormData) {
 
   if (id) {
     const { data: existing, error: lookupError } = await db
-      .from("commerce_v2_products").select("id,code,sales_product_id,student_delivery_active").eq("id", id).maybeSingle();
+      .from("commerce_v2_products").select("id,code,product_type,sales_product_id,student_delivery_active").eq("id", id).maybeSingle();
     if (lookupError || !existing) destination("indisponivel", id);
+    if (productType === "service" && existing.product_type !== "service") {
+      const [links, schedules] = await Promise.all([
+        db.from("commerce_v2_material_product_eligibility").select("material_id").eq("product_id", id).limit(1),
+        db.from("commerce_v2_product_materials").select("material_id").eq("product_id", id).limit(1),
+      ]);
+      if (links.error || schedules.error) destination("salvar", id);
+      if (links.data?.length || schedules.data?.length || existing.student_delivery_active) {
+        destination("servico_materiais", id);
+      }
+    }
     if (existing.code.toUpperCase() !== code) {
       if (existing.sales_product_id || existing.student_delivery_active) destination("codigo_vinculado", id);
       // O codigo e usado como vinculo com produtos comerciais anteriores.
@@ -97,7 +107,7 @@ export async function saveCommerceV2Product(form: FormData) {
       destination(error?.code === "23505" ? "duplicado" : "salvar", id);
     }
     revalidatePath(route);
-    redirect(route + "/novo?editar=" + created.id + "&novo=1#materiais");
+    redirect(route + "/novo?editar=" + created.id + "&novo=1" + (productType === "service" ? "" : "#materiais"));
   }
   revalidatePath(route);
   if (id) revalidatePath(route + "/novo");
@@ -187,6 +197,10 @@ export async function saveProductMaterial(form: FormData) {
 
   const db = getSupabaseAdmin();
   if (operation === "add") {
+    const { data: product, error: productError } = await db.from("commerce_v2_products")
+      .select("id").eq("id", productId).neq("product_type", "service").maybeSingle();
+    if (productError || !product) redirect(editor + "&materiais=erro#materiais");
+
     const { data: material, error: lookupError } = await db.from("commerce_v2_materials")
       .select("id").eq("id", materialId).eq("is_archived", false).maybeSingle();
     if (lookupError || !material) redirect(editor + "&materiais=erro#materiais");

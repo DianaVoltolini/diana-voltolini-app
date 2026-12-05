@@ -20,7 +20,7 @@ export default async function MaterialEditor({ searchParams }: { searchParams: P
   const query = await searchParams;
   const db = getSupabaseAdmin();
   const [productsResult, materialResult, typesResult, subjectsResult] = await Promise.all([
-    db.from("commerce_v2_products").select("id,code,name").order("name").limit(500),
+    db.from("commerce_v2_products").select("id,code,name").neq("product_type","service").order("name").limit(500),
     query.editar
       ? db.from("commerce_v2_materials")
           .select("id,product_id,title,category,subject_code,description,original_filename,is_archived,available_to_student")
