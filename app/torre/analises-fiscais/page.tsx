@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import css from "../comercio-v2/commercial.module.css";
 import dash from "../painel.module.css";
 import {fiscalQuoteTokenReady} from "@/lib/fiscal/analysis-quote-links";
+import {fiscalRequestLabel} from "@/lib/fiscal/analysis-torre-labels";
 
 export const metadata: Metadata = { title: "Análise Fiscal Individual | Torre" };
 export const dynamic = "force-dynamic";
@@ -12,14 +13,6 @@ export const dynamic = "force-dynamic";
 type RequestRow = {
  id: string; protocol: string | null; customer_name: string;
  customer_email: string; preferred_contact: string; status: string; created_at: string;
-};
-const statusText: Record<string,string> = {
- received:"Nova solicitação",awaiting_details:"Aguardando informações",
- quoting:"Preparando proposta",quote_sent:"Proposta enviada",
- quote_accepted:"Proposta aprovada",awaiting_payment:"Aguardando pagamento",
- paid:"Pagamento confirmado",in_progress:"Em análise",
- awaiting_client:"Aguardando cliente",completed:"Concluída",
- expired:"Expirada",cancelled:"Cancelada"
 };
 const dateBR = (v:string) => new Intl.DateTimeFormat("pt-BR", {timeZone:"America/Sao_Paulo",dateStyle:"short"}).format(new Date(v));
 export default async function AnalisesFiscaisTorre(){
@@ -57,10 +50,10 @@ export default async function AnalisesFiscaisTorre(){
    <div className={css.actions}><a href="https://dianavoltolini.com.br/solicitar-analise-fiscal" className={css.button} target="_blank" rel="noopener noreferrer">Formulário para o cliente</a><Link href="/torre/analises-fiscais/nova" className={css.secondary}>Cadastro interno</Link><Link href="/torre/analises-fiscais/previa" className={css.secondary}>Visualizar telas demonstrativas</Link></div>
   </header>
   <div className={css.banner}><strong>Implantação controlada</strong>
-   O envio de Propostas por e-mail é independente da contratação. As cobranças continuam desativadas enquanto o checkout não for homologado. Documentos iniciais são opcionais.</div>
+   O envio de Propostas por e-mail é independente da contratação. O checkout e a conciliação financeira seguem as configurações atuais; confira os pagamentos no Bling antes de liberar o atendimento. Documentos iniciais são opcionais.</div>
   <section className={css.section} aria-label="Diagnóstico de ativação">
    <h2>Preparação para operação</h2>
-   <p className={css.note}>Conferência das condições do aplicativo. O envio de Propostas depende de SMTP e token seguro; o checkout e os pagamentos no Bling são etapas independentes e só serão habilitados após homologação.</p>
+   <p className={css.note}>Conferência das condições do aplicativo. O envio de Propostas depende do SMTP e do link seguro. A emissão de cobrança e a confirmação do pagamento dependem do checkout e da conciliação financeira já existentes.</p>
    <ul style={{paddingLeft:20,display:"grid",gap:7}}>
     {readiness.map(item=><li key={item.label} style={{color:item.ok?"#166534":"#8a681c"}}>
      <strong>{item.ok?"Configurado":"Pendente"}</strong> · {item.label}
@@ -84,13 +77,13 @@ export default async function AnalisesFiscaisTorre(){
      <tbody>{rows.map(r=><tr key={r.id}>
        <td><strong>{r.protocol??r.id.slice(0,8)}</strong></td>
        <td><strong>{r.customer_name}</strong><small>{r.customer_email}</small></td>
-       <td>{statusText[r.status]??r.status}</td>
+       <td>{fiscalRequestLabel(r.status)}</td>
        <td>{newestByRequest.has(r.id)?money(newestByRequest.get(r.id)!.amount_cents):"—"}</td>
        <td>{newestByRequest.has(r.id)?(newestByRequest.get(r.id)!.status==="draft"?"3 dias após envio":dateBR(newestByRequest.get(r.id)!.valid_until)):"—"}</td>
        <td>{r.preferred_contact==="whatsapp"?"WhatsApp + e-mail":"E-mail"}</td>
        <td>{dateBR(r.created_at)}</td><td><Link href={`/torre/analises-fiscais/${r.id}`} className={css.link}>Abrir solicitação</Link></td>
       </tr>)}</tbody></table></div>}
   </section>
-  <p className={css.note}>As propostas podem ser salvas e enviadas usando o SMTP e o link seguro da Torre. Somente a contratação permanece condicionada à homologação financeira. <Link href="/torre/comercio-v2">Área Comercial</Link>.</p>
+  <p className={css.note}>As propostas podem ser salvas e enviadas usando o SMTP e o link seguro da Torre. A contratação utiliza o checkout central, com validações financeiras e conferência de pagamentos. <Link href="/torre/comercio-v2">Área Comercial</Link>.</p>
  </main>;
 }
