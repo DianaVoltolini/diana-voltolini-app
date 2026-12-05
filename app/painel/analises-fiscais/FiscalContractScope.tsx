@@ -12,7 +12,8 @@ export function FiscalContractScope({scope}:{scope:string}){
   {paragraphs.map((paragraph,i)=>{
    const lines=paragraph.split("\n");
    const numeric=lines.every(line=>/^\d+\.\s/.test(line));
-   if(numeric)return <ol key={i} style={{paddingLeft:24,margin:0}}>{lines.map((line,j)=><li key={j}>{textWithBold(line.replace(/^\d+\.\s/,""))}</li>)}</ol>;
+   if(numeric&&lines.length>1)return <ol key={i} style={{paddingLeft:24,margin:0}} start={Number(lines[0].match(/^\d+/)?.[0]??1)}>{lines.map((line,j)=><li key={j}>{textWithBold(line.replace(/^\d+\.\s/,""))}</li>)}</ol>;
+   if(numeric)return <p key={i} style={{margin:0,paddingLeft:10}}>{textWithBold(paragraph)}</p>;
    return <p key={i} style={{margin:0,whiteSpace:"pre-line"}}>{textWithBold(paragraph)}</p>;
   })}
  </div>;
