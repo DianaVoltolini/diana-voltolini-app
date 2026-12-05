@@ -11,7 +11,6 @@ type Landing={
  cover_path?:string|null;delivery_title?:string|null;file_path?:string|null;material_id?:string|null;status?:string|null;
 };
 const DRAFT_PREFIX="dv-landing-editor-draft:";
-const LIMIT_COVER=5*1024*1024;
 function readDraft(form:HTMLFormElement){
   const fields:Record<string,string|boolean>={};
   for(const element of Array.from(form.elements)){
@@ -21,7 +20,7 @@ function readDraft(form:HTMLFormElement){
   }
   return fields;
 }
-type MaterialOption={id:string;title:string;original_filename:string|null};
+type MaterialOption={id:string;title:string;original_filename:string|null;cover_path:string|null};
 export default function LandingEditorForm({landing,materials,materialsError}:{
  landing:Landing|null;materials:MaterialOption[];materialsError:boolean;
 }){
@@ -67,10 +66,6 @@ export default function LandingEditorForm({landing,materials,materialsError}:{
  function submit(e:React.FormEvent<HTMLFormElement>){
    e.preventDefault();
    const form=e.currentTarget;
-   const cover=form.elements.namedItem("cover") as HTMLInputElement|null;
-   if(cover?.files?.[0]&&cover.files[0].size>LIMIT_COVER){
-     setState({status:"error",message:"A capa ultrapassa 5 MB. Escolha uma imagem menor antes de salvar."});return;
-   }
    const data=new FormData(form);
    storeDraft();
    setState({status:"idle",message:""});
@@ -108,8 +103,6 @@ export default function LandingEditorForm({landing,materials,materialsError}:{
  <label>Benefício 2<input name="benefit_2" maxLength={160} defaultValue={landing?.benefit_2??""}/></label>
  <label>Benefício 3<input name="benefit_3" maxLength={160} defaultValue={landing?.benefit_3??""}/></label>
  </div>
- <label>Capa da landing (PNG, JPG, WebP ou PDF, máximo 5 MB)<input type="file" name="cover" accept=".png,.jpg,.jpeg,.webp,.pdf,image/png,image/jpeg,image/webp,application/pdf"/>
- {landing?.cover_path&&<div className={styles.coverOptions}><label className={styles.coverCheckbox}><input type="checkbox" name="remove_cover" value="yes"/>Remover capa atual ao salvar</label><small>Ou selecione outro arquivo para substituir.</small></div>}</label>
  <label>Título da entrega<input name="delivery_title" maxLength={180} defaultValue={landing?.delivery_title??"Seu material está pronto"}/></label>
  <label>Material para download
   <select name="material_id" defaultValue={landing?.material_id??""}>
@@ -117,10 +110,10 @@ export default function LandingEditorForm({landing,materials,materialsError}:{
    {landing?.material_id&&!materials.some(material=>material.id===landing.material_id)&&
     <option value={landing.material_id}>Material atual indisponível</option>}
    {materials.map(material=><option key={material.id} value={material.id}>
-    {material.title}{material.original_filename?" · "+material.original_filename:""}
+    {material.title}{material.original_filename?" · "+material.original_filename:""}{material.cover_path?" · capa cadastrada":""}
    </option>)}
   </select>
-  <small>O PDF selecionado será entregue gratuitamente nesta página. Atualizações no arquivo da Biblioteca passam a valer aqui.</small>
+  <small>O material será entregue nesta página. A capa cadastrada nele aparecerá automaticamente; atualizações do arquivo e da capa na Biblioteca passam a valer aqui.</small>
  </label>
  {materialsError&&<p role="alert">Não foi possível consultar Meus Materiais.</p>}
  <Link href="/torre/biblioteca/materiais" target="_blank" rel="noopener noreferrer">Abrir Meus Materiais ↗</Link>
