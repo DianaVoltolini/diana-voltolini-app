@@ -16,8 +16,9 @@ export default function TorreQuoteInline({quotes,requestId,requestStatus,request
 }){
  const [selected,setSelected]=useState<string|null>(null);
  const [editing,setEditing]=useState(false);
+ const [openedAt,setOpenedAt]=useState(0);
  const quote=quotes.find(q=>q.id===selected);
- const canRevise=Boolean(quote&&quote.status==="sent"&&!quote.order_id&&!requestPaid&&requestStatus==="quote_sent"&&new Date(quote.valid_until).getTime()>Date.now()&&quotes[0]?.id===quote.id);
+ const canRevise=Boolean(quote&&quote.status==="sent"&&!quote.order_id&&!requestPaid&&requestStatus==="quote_sent"&&new Date(quote.valid_until).getTime()>openedAt&&quotes[0]?.id===quote.id);
  const pdfHref=(id:string)=>"/torre/analises-fiscais/"+requestId+"/proposta/"+id;
  return <>
   <div className={css.tableScroll}><table className={css.table}>
@@ -27,7 +28,7 @@ export default function TorreQuoteInline({quotes,requestId,requestStatus,request
     <td>{q.status==="draft"?"72 horas após o envio":fiscalProposalExpiresLabel(q.valid_until)}</td>
     <td>{fiscalQuoteLabel(q.status)}</td>
     <td><div className={css.actions}>
-     <button type="button" className={css.secondary} aria-expanded={selected===q.id} onClick={()=>{setSelected(selected===q.id?null:q.id);setEditing(false);}}>
+     <button type="button" className={css.secondary} aria-expanded={selected===q.id} onClick={()=>{setOpenedAt(Date.now());setSelected(selected===q.id?null:q.id);setEditing(false);}}>
       {selected===q.id?"Fechar Proposta":"Ver Proposta"}
      </button>
      <a className={css.link} href={pdfHref(q.id)} target="_blank" rel="noopener noreferrer">PDF</a>
