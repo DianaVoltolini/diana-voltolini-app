@@ -14,13 +14,12 @@ test("link seguro reaproveita segredo do servidor sem expor credenciais",()=>{
  assert.match(links,/fiscal-analysis-quote:v1:/);
  assert.doesNotMatch(links,/NEXT_PUBLIC_SUPABASE/);
 });
-test("Torre mostra o botão com SMTP existente e segredo de servidor",()=>{
- assert.match(detail,/const tokenReady=fiscalQuoteTokenReady\(\)/);
- assert.match(detail,/const smtpReady=Boolean\(process\.env\.SMTP_HOST/);
- assert.match(detail,/const sendAvailable=!sendBlocked&&tokenReady&&smtpReady/);
+test("Torre envia pelo SMTP e token existente apenas quando há rascunho",()=>{
+ assert.match(detail,/const canSend=Boolean\(draft/);
+ assert.match(detail,/fiscalQuoteTokenReady\(\)/);
+ assert.match(detail,/process\.env\.SMTP_HOST/);
  assert.match(detail,/Enviar Proposta por e-mail/);
- assert.match(detail,/SMTP precisa estar configurado na hospedagem da Torre/);
- assert.match(listing,/fiscalQuoteTokenReady\(\)/);
+ assert.doesNotMatch(detail,/FISCAL_ANALYSIS_VARIABLE_CHECKOUT_ENABLED/);
 });
 test("nenhuma operação no Bling é criada ao enviar a Proposta",()=>{
  assert.match(send,/await requireAdmin\(\)/);
