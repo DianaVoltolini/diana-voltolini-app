@@ -9,7 +9,6 @@ import ProductOffer from "../product-offer";
 import LegacyBillingLink from "./legacy-billing-link";
 import FiscalLibrary from "./fiscal-library";
 import styles from "./subscription-layout.module.css";
-import libraryStyles from "./library.module.css";
 export const metadata:Metadata={title:"Fiscal na Prática | Minha assinatura",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
 export default async function SubscriptionPage({searchParams}:{searchParams:Promise<{entrega?:string;consulta?:string;cancelamento?:string}>}){
@@ -42,10 +41,6 @@ export default async function SubscriptionPage({searchParams}:{searchParams:Prom
    <span>{!active?"Assinatura vencida":access.grace?"Acesso em carência":paidUntil?"Acesso até "+paidUntil:"Assinatura ativa"}</span>
    <Link href="/painel/assinatura/gerenciar">{active?"Gerenciar assinatura":"Ver opções de reativação"}</Link>
   </div>}
- {active&&<article className={libraryStyles.feature}>
-  <div><h2>Central de Rejeições</h2><p>Pesquise uma rejeição da NF-e pelo código ou pela mensagem do ERP.</p></div>
-  <Link className={libraryStyles.featureLink} href="/painel/assinatura/central-de-rejeicoes">Consultar rejeições →</Link>
- </article>}
  {articlesError?<p role="alert">Não foi possível carregar seus conteúdos.</p>:<FiscalLibrary initialDelivery={selected} articles={(articles??[]).filter(a=>active||a.visibility==="public")}/>}
  </section>
  </ProductPage>;
