@@ -7,6 +7,8 @@ import { saveCommerceV2Product, saveProductMaterial } from "../actions";
 import css from "../../commercial.module.css";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
+type Offer = { id:string; version:number; regular_price_cents:number; promotional_price_cents:number|null; promo_starts_on:string|null; promo_ends_on:string|null };
+const priceText=(cents:number|null|undefined)=>cents==null?"":(cents/100).toFixed(2).replace(".",",");
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
 const messages: Record<string,string> = {
   validacao: "Verifique os campos obrigatórios e o tamanho dos textos.",
@@ -18,6 +20,7 @@ const messages: Record<string,string> = {
   salvar: "Não foi possível salvar as alterações. Tente novamente.",
   servico_materiais: "Desvincule os materiais e desative a entrega antes de alterar o tipo para Serviço.",
   duplicado: "Já existe um produto cadastrado com esse código.",
+  preco: "O produto foi salvo, mas não foi possível salvar os preços. Reabra o produto e tente novamente.",
 };
 export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string}>}){
   await requireAdmin();
@@ -26,6 +29,8 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     .select("id,code,name,product_type,description,delivery_description,sales_page_url")
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
+  const offerResult=product?await db.from("commerce_v2_offers").select("id,version,regular_price_cents,promotional_price_cents,promo_starts_on,promo_ends_on").eq("product_id",product.id).limit(2):null;
+  const offer=((offerResult?.data??[]) as Offer[])[0]??null;
   const acceptsMaterials = product && product.product_type !== "service";
   const materialData = acceptsMaterials ? await Promise.all([
     db.from("commerce_v2_materials").select("id,title,is_archived,available_to_student").order("title").limit(500),
@@ -58,6 +63,17 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         </div>
         <label>Descrição<textarea name="description" rows={5} maxLength={8000} defaultValue={product?.description??""}/></label>
         <label>Descrição da entrega<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""}/></label>
+        <h2>Preço e promoção</h2>
+        <div className={css.formRowTriple}>
+          <label>Preço normal (R$)<input name="regular_price" inputMode="decimal" placeholder="297,00" defaultValue={priceText(offer?.regular_price_cents)}/></label>
+          <label>Preço promocional (R$)<input name="promotional_price" inputMode="decimal" placeholder="97,00" defaultValue={priceText(offer?.promotional_price_cents)}/></label>
+          <label>Início da promoção<input type="date" name="promo_starts_on" defaultValue={offer?.promo_starts_on??""}/></label>
+          <label>Fim da promoção<input type="date" name="promo_ends_on" defaultValue={offer?.promo_ends_on??""}/></label>
+        </div>
+        <p className={css.note}>Os preços e as datas ficam no cadastro do produto. Quando o produto já estiver conectado às vendas, o preço vigente será usado na página pública e no checkout. Deixe todos os campos vazios para cadastrar sem configurar preço.</p>
+        {offerResult?.error&&<p role="alert" className={css.error}>Não foi possível consultar o preço cadastrado.</p>}
+        {offerResult?.data&&offerResult.data.length>1&&<p role="alert" className={css.error}>Há mais de um preço vinculado a este produto. O cadastro precisa ser revisado antes de alterar valores.</p>}
+
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
         <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem modifica o checkout.</p>
         <div className={css.actions}><button type="submit">Salvar produto</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
