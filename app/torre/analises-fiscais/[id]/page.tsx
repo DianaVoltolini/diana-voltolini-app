@@ -21,6 +21,7 @@ type Quote={id:string;version:number;status:string;email_sent_at:string|null;amo
 type Attachment={id:string;original_filename:string;size_bytes:number;created_at:string;visible_to_client:boolean;uploaded_by_role:string;media_type:string};
 type Event={id:string;event_type:string;created_at:string};
 type Message={id:string;sender_role:string;body:string;created_at:string};
+type Review={id:string;rating:number;comment:string;allow_publication:boolean;allow_name_publication:boolean;created_at:string};
 const date=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(value));
 const errors:Record<string,string>={
  validacao:"Confira os dados e informe um valor positivo.",situacao:"A situação atual não permite esta operação.",
@@ -46,12 +47,13 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
  const query=await searchParams;
  if(!/^[a-f\d-]{36}$/i.test(id))notFound();
  const db=getSupabaseAdmin();
- const [req,quotes,files,history,messages]=await Promise.all([
+ const [req,quotes,files,history,messages,feedback]=await Promise.all([
   db.from("fiscal_analysis_requests").select("id,protocol,customer_name,customer_email,customer_phone,preferred_contact,question,status,paid_at,created_at").eq("id",id).maybeSingle(),
   db.from("fiscal_analysis_quotes").select("id,version,status,email_sent_at,amount_cents,scope,notes,delivery_business_days,valid_until,created_at,order_id").eq("request_id",id).order("version",{ascending:false}).limit(30),
   db.from("fiscal_analysis_attachments").select("id,original_filename,size_bytes,created_at,visible_to_client,uploaded_by_role,media_type").eq("request_id",id).order("created_at",{ascending:false}).limit(100),
   db.from("fiscal_analysis_events").select("id,event_type,created_at").eq("request_id",id).order("created_at",{ascending:false}).limit(50),
-  db.from("fiscal_analysis_messages").select("id,sender_role,body,created_at").eq("request_id",id).order("created_at",{ascending:true}).limit(100)
+  db.from("fiscal_analysis_messages").select("id,sender_role,body,created_at").eq("request_id",id).order("created_at",{ascending:true}).limit(100),
+  db.from("fiscal_analysis_feedback").select("id,rating,comment,allow_publication,allow_name_publication,created_at").eq("request_id",id).maybeSingle()
  ]);
  if(!req.data)notFound();
  const request=req.data as Request;
@@ -191,6 +193,20 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
     <p className={css.note}>Recursos já existentes, mantidos para consulta. O aprimoramento do atendimento individual ficará para outra etapa.</p>
    </div>
   </details>
+  {request.status==="completed"&&<details className={ui.support}>
+   <summary>Avaliação do cliente</summary>
+   <div>{feedback.error?<p className={css.error}>Não foi possível consultar a avaliação.</p>:
+    !feedback.data?<p className={css.note}>O cliente ainda não avaliou o atendimento.</p>:
+    <div>
+     <p><strong>Nota:</strong> {(feedback.data as Review).rating} de 5 · <strong>Recebida:</strong> {date((feedback.data as Review).created_at)}</p>
+     <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{(feedback.data as Review).comment}</p>
+     <p className={css.note}>{(feedback.data as Review).allow_publication?
+       (feedback.data as Review).allow_name_publication?"Divulgação autorizada com identificação.":"Divulgação autorizada sem identificação.":
+       "Avaliação privada, sem autorização de divulgação."}</p>
+     <p className={css.note}>A autorização não representa publicação automática. Qualquer uso externo exige seleção e revisão editorial.</p>
+    </div>}
+   </div>
+  </details>}
   <details className={ui.support}><summary>Histórico da solicitação</summary>
    <div>{history.error?<p className={css.error}>Histórico indisponível.</p>:
     !history.data?.length?<p className={css.note}>Nenhum evento registrado.</p>:
