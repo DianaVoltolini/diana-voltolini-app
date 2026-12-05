@@ -17,14 +17,16 @@ begin
  or p_amount_cents is null or p_amount_cents<1 or p_amount_cents>100000000
  or p_delivery_business_days is null or p_delivery_business_days not between 1 and 90
  then raise exception 'Dados inválidos para revisar Proposta';end if;
- select * into r from public.fiscal_analysis_requests where id=p_request_id for update;
- if not found or r.paid_at is not null or r.status not in ('quote_sent','quoting')
- then raise exception 'Solicitação não permite revisão';end if;
+ -- Mesma ordem de bloqueio usada na reserva financeira: Proposta -> solicitação.
+ -- Evita deadlocks quando cliente confirma checkout enquanto a Torre revisa.
  select * into q from public.fiscal_analysis_quotes
  where id=p_quote_id and request_id=p_request_id for update;
  if not found or q.status<>'sent' or q.order_id is not null
  or q.email_delivery_state<>'accepted'
  then raise exception 'Proposta já contratada ou indisponível para revisão';end if;
+ select * into r from public.fiscal_analysis_requests where id=p_request_id for update;
+ if not found or r.paid_at is not null or r.status not in ('quote_sent','quoting')
+ then raise exception 'Solicitação não permite revisão';end if;
  if exists(select 1 from public.orders o
    where o.metadata->>'fiscal_analysis_quote_id'=q.id::text
       or o.checkout_key='fiscal-analysis-quote:'||q.id::text)
