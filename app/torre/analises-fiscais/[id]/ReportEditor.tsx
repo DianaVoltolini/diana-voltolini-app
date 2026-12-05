@@ -12,7 +12,7 @@ export default function ReportEditor({id,title,body,version}:{id:string;title:st
   <label>Importar arquivo Markdown (.md)<input type="file" accept=".md,text/markdown,text/plain" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>400000){setError("Arquivo muito grande.");return;}try{const text=await file.text();if(text.length>100000){setError("Limite de 100 mil caracteres.");return;}setValue(text);setError("");}catch{setError("Não foi possível ler o arquivo.");}}}/></label>
   {error&&<p role="alert">{error}</p>}
   <label>Conteúdo Markdown<textarea name="body" rows={18} minLength={10} maxLength={100000} required value={value} onChange={e=>setValue(e.target.value)}/></label>
-  <div className={css.actions}><button className={css.secondary} type="button" disabled={!!value.trim()} onClick={()=>setValue(template)}>Inserir estrutura padrão</button><button className={css.button} type="submit">Salvar rascunho e visualizar</button></div>
+  <div className={css.actions}><a className={css.secondary} href={"data:text/markdown;charset=utf-8,"+encodeURIComponent(template)} download="modelo-analise-fiscal.md">Baixar modelo Markdown</a><button className={css.secondary} type="button" disabled={!!value.trim()} onClick={()=>setValue(template)}>Inserir estrutura padrão</button><button className={css.button} type="submit">Salvar rascunho e visualizar</button></div>
   <p className={css.note}>O rascunho é privado. Somente a versão salva poderá ser enviada.</p>
  </form>;
 }
