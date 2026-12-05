@@ -98,7 +98,8 @@ export default async function Landings({searchParams}:{
   </header>
 
   {q.salvo&&<p role="status" className={styles.success}>Landing salva com sucesso.</p>}
-  {q.erro&&<p role="alert" className={styles.error}>Não foi possível concluir: {q.erro}. Confira os dados e o PDF.</p>}
+  {q.excluida&&<p role="status" className={styles.success}>Rascunho excluído.</p>}
+  {q.erro&&<p role="alert" className={styles.error}>{q.erro==="vinculos"?"Este rascunho tem cadastros ou e-mails vinculados e não pode ser excluído.":q.erro==="status"?"Somente rascunhos podem ser excluídos.": "Não foi possível excluir o rascunho. Atualize a página e tente novamente."}</p>}
 
   {!error&&<div className={styles.overview} aria-label="Resumo das landing pages">
    <div><strong>{rows.length}</strong><span>Landings cadastradas</span></div>
@@ -144,8 +145,12 @@ export default async function Landings({searchParams}:{
         : "/torre/modelos-email/editor?landing_id="+encodeURIComponent(row.id)}>
         {templatesByLanding.has(row.id)?"Modelo de e-mail":"Configurar e-mail"}
        </Link>}
-      {(row.file_path||row.material_id)&&<a href={"/torre/landings/download/"+row.id}>Baixar PDF</a>}
+      {row.material_id?<Link className={styles.materialButton} href={"/torre/biblioteca/materiais/novo?editar="+encodeURIComponent(row.material_id)}>Ver material ↗</Link>:row.file_path&&<Link className={styles.materialButton} href={"/torre/landings/editor?id="+encodeURIComponent(row.id)}>Vincular material</Link>}
       {isPublished&&<a href={url} target="_blank" rel="noopener noreferrer">Abrir página ↗</a>}
+      {!isPublished&&<form action="/torre/landings/excluir" method="POST">
+       <input type="hidden" name="id" value={row.id}/>
+       <button className={styles.deleteButton} type="submit" aria-label={"Excluir rascunho "+fullLandingName(row)}>Excluir</button>
+      </form>}
      </nav>
     </article>;
    })}
