@@ -5,8 +5,8 @@ import {requireAdmin} from "@/lib/auth/require-admin";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {saveFiscalAnalysisQuoteDraft} from "../actions";
 import {sendFiscalAnalysisQuote} from "../send-quote-action";
-import {updateFiscalServiceStatus,uploadFiscalAdminFile} from "../service-actions";
-import {fiscalQuoteTokenReady} from "@/lib/fiscal/analysis-quote-links";
+import {updateFiscalServiceStatus,uploadFiscalAdminFile,sendFiscalAdminMessage} from "../service-actions";
+import {fiscalQuoteTokenReady,quoteUrl,whatsappQuoteUrl} from "@/lib/fiscal/analysis-quote-links";
 import {fiscalRequestLabel,fiscalEventLabel} from "@/lib/fiscal/analysis-torre-labels";
 import {fiscalAnalysisStage} from "@/lib/fiscal/analysis-operational-stage";
 import TorreQuoteInline from "./TorreQuoteInline";
@@ -20,6 +20,7 @@ type Request={id:string;protocol:string|null;customer_name:string;customer_email
 type Quote={id:string;version:number;status:string;email_sent_at:string|null;amount_cents:number;scope:string;order_id:string|null;notes:string|null;delivery_business_days:number;valid_until:string;created_at:string};
 type Attachment={id:string;original_filename:string;size_bytes:number;created_at:string;visible_to_client:boolean;uploaded_by_role:string;media_type:string};
 type Event={id:string;event_type:string;created_at:string};
+type Message={id:string;sender_role:string;body:string;created_at:string};
 const date=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(value));
 const errors:Record<string,string>={
  validacao:"Confira os dados e informe um valor positivo.",situacao:"A situação atual não permite esta operação.",
@@ -45,11 +46,12 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
  const query=await searchParams;
  if(!/^[a-f\d-]{36}$/i.test(id))notFound();
  const db=getSupabaseAdmin();
- const [req,quotes,files,history]=await Promise.all([
+ const [req,quotes,files,history,messages]=await Promise.all([
   db.from("fiscal_analysis_requests").select("id,protocol,customer_name,customer_email,customer_phone,preferred_contact,question,status,paid_at,created_at").eq("id",id).maybeSingle(),
   db.from("fiscal_analysis_quotes").select("id,version,status,email_sent_at,amount_cents,scope,notes,delivery_business_days,valid_until,created_at,order_id").eq("request_id",id).order("version",{ascending:false}).limit(30),
   db.from("fiscal_analysis_attachments").select("id,original_filename,size_bytes,created_at,visible_to_client,uploaded_by_role,media_type").eq("request_id",id).order("created_at",{ascending:false}).limit(100),
-  db.from("fiscal_analysis_events").select("id,event_type,created_at").eq("request_id",id).order("created_at",{ascending:false}).limit(50)
+  db.from("fiscal_analysis_events").select("id,event_type,created_at").eq("request_id",id).order("created_at",{ascending:false}).limit(50),
+  db.from("fiscal_analysis_messages").select("id,sender_role,body,created_at").eq("request_id",id).order("created_at",{ascending:true}).limit(100)
  ]);
  if(!req.data)notFound();
  const request=req.data as Request;
@@ -61,6 +63,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
  const draft=latest?.status==="draft"?latest:null;
  const canSend=Boolean(draft&&process.env.FISCAL_ANALYSIS_QUOTE_EMAIL_ENABLED!=="0"&&fiscalQuoteTokenReady()&&process.env.SMTP_HOST&&process.env.SMTP_USER&&process.env.SMTP_PASS);
  const showDraft=stage.key==="received"||stage.key==="draft";
+ const whatsapp=stage.key==="sent"&&latest?.status==="sent"&&latest.email_sent_at&&request.preferred_contact==="whatsapp"?whatsappQuoteUrl(request.customer_phone,request.customer_name,request.protocol??request.id.slice(0,8),quoteUrl(latest.id,latest.version)):null;
  const showDelivery=["paid","delivery"].includes(stage.key);
  const canComplete=stage.key==="delivery"&&["in_progress","awaiting_client"].includes(request.status);
  return <main className={css.page}>
@@ -112,6 +115,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
      {draft&&!canSend&&<p className={css.error}>Envio indisponível: confira a configuração de e-mail na Torre.</p>}
     </div>}
     {stage.key==="sent"&&<p className={css.note}>A versão enviada pode ser consultada e, se ainda não houver pedido, revisada em “Propostas e versões” abaixo.</p>}
+    {whatsapp&&<a className={css.secondary} href={whatsapp} target="_blank" rel="noopener noreferrer">Enviar WhatsApp ao cliente</a>}
     {stage.key==="expired"&&<p className={css.note}>Oportunidade encerrada comercialmente por vencimento, sem cancelar ou apagar o cadastro. O futuro contato comercial está registrado na Auditoria.</p>}
     {stage.key==="approved"&&<p className={css.note}>Consulte a cobrança existente no Bling e aguarde a conciliação. A aprovação não autoriza entrega antes do pagamento.</p>}
     {showDelivery&&<div className={css.form}>
@@ -156,6 +160,23 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
      <a className={css.link} href={"/api/fiscal-analysis/files/"+file.id+"?admin=1"}>{file.original_filename}</a>
      {" · "}{file.visible_to_client?"Visível ao cliente":"Uso interno"}
     </li>)}</ul>}</div>
+  </details>
+  <details className={ui.support}><summary>Atendimento individual — mensagens existentes</summary>
+   <div>
+    {messages.error?<p className={css.error}>Não foi possível consultar as mensagens.</p>:
+     !messages.data?.length?<p className={css.note}>Nenhuma mensagem registrada.</p>:
+     <ul>{(messages.data as Message[]).map(message=><li key={message.id}>
+      <strong>{message.sender_role==="admin"?"Administração":"Cliente"} · {date(message.created_at)}</strong>
+      <p style={{whiteSpace:"pre-wrap"}}>{message.body}</p>
+     </li>)}</ul>}
+    {request.paid_at&&["paid","in_progress","awaiting_client"].includes(request.status)&&
+     <form action={sendFiscalAdminMessage} className={css.form}>
+      <input type="hidden" name="request_id" value={request.id}/>
+      <label>Mensagem ao cliente<textarea name="body" rows={3} maxLength={10000} required/></label>
+      <div className={css.actions}><button type="submit" className={css.button}>Enviar mensagem</button></div>
+     </form>}
+    <p className={css.note}>Recursos já existentes, mantidos para consulta. O aprimoramento do atendimento individual ficará para outra etapa.</p>
+   </div>
   </details>
   <details className={ui.support}><summary>Histórico da solicitação</summary>
    <div>{history.error?<p className={css.error}>Histórico indisponível.</p>:
