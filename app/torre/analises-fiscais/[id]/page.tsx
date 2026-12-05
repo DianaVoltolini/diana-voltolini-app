@@ -8,28 +8,20 @@ import {sendFiscalAnalysisQuote} from "../send-quote-action";
 import {sendFiscalAdminMessage,updateFiscalServiceStatus,uploadFiscalAdminFile} from "../service-actions";
 import {quoteUrl,whatsappQuoteUrl,fiscalQuoteTokenReady} from "@/lib/fiscal/analysis-quote-links";
 import css from "../../comercio-v2/commercial.module.css";
-import {fiscalProposalExpiresLabel} from "@/lib/fiscal/proposal-validity";
+import {fiscalRequestLabel,fiscalEventLabel} from "@/lib/fiscal/analysis-torre-labels";
+import TorreQuoteInline from "./TorreQuoteInline";
 
 export const metadata:Metadata={title:"Solicitação de Análise Fiscal | Torre"};
 export const dynamic="force-dynamic";
-type Props={params:Promise<{id:string}>;searchParams:Promise<{salvo?:string;erro?:string;email?:string;mensagem?:string;arquivo?:string;situacao?:string}>};
+type Props={params:Promise<{id:string}>;searchParams:Promise<{salvo?:string;erro?:string;email?:string;mensagem?:string;arquivo?:string;situacao?:string;revisao?:string}>};
 type Request={id:string;protocol:string|null;customer_name:string;customer_email:string;
  customer_phone:string;preferred_contact:string;question:string;status:string;paid_at:string|null;created_at:string};
-type Quote={id:string;version:number;status:string;email_sent_at:string|null;amount_cents:number;scope:string;
+type Quote={id:string;version:number;status:string;email_sent_at:string|null;amount_cents:number;scope:string;order_id:string|null;
  notes:string|null;delivery_business_days:number;valid_until:string;created_at:string};
 type Message={id:string;sender_role:string;body:string;created_at:string};
 type Attachment={id:string;original_filename:string;size_bytes:number;created_at:string;visible_to_client:boolean;uploaded_by_role:string;media_type:string};
 type Event={id:string;event_type:string;created_at:string};
-const money=(n:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(n/100);
 const date=(v:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(v));
-const eventText:Record<string,string>={
- service_notification_sent:"Aviso por e-mail enviado",
- service_notification_failed:"Falha no aviso por e-mail",
- service_notification_not_configured:"Aviso por e-mail sem configuração",
- service_message_sent:"Mensagem registrada no atendimento",
- service_file_uploaded:"Documento anexado",
- service_status_changed:"Situação do atendimento atualizada"
-};
 const errors:Record<string,string>={
  validacao:"Confira os campos da Proposta e informe um valor positivo.",
  situacao:"A situação atual não permite modificar a Proposta.",
@@ -55,7 +47,8 @@ const errors:Record<string,string>={
  salvar_arquivo:"Não foi possível registrar o documento.",
  transicao:"Esta mudança de situação não é permitida.",
  entrega_obrigatoria:"Antes de concluir, disponibilize ao cliente ao menos um arquivo de entrega em PDF ou Word.",
- conferencia_entrega:"Não foi possível conferir os documentos da entrega. Tente novamente."
+ conferencia_entrega:"Não foi possível conferir os documentos da entrega. Tente novamente.",
+ revisao_bloqueada:"Não é possível revisar esta Proposta. Verifique se já existe pedido ou cobrança, ou se outra versão foi criada."
 };
 export default async function FiscalAnalysisDetail({params,searchParams}:Props){
  await requireAdmin();
@@ -65,7 +58,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
  const db=getSupabaseAdmin();
  const [req,qs,ms,files,history]=await Promise.all([
   db.from("fiscal_analysis_requests").select("id,protocol,customer_name,customer_email,customer_phone,preferred_contact,question,status,paid_at,created_at").eq("id",id).maybeSingle(),
-  db.from("fiscal_analysis_quotes").select("id,version,status,email_sent_at,amount_cents,scope,notes,delivery_business_days,valid_until,created_at").eq("request_id",id).order("version",{ascending:false}).limit(30),
+  db.from("fiscal_analysis_quotes").select("id,version,status,email_sent_at,amount_cents,scope,notes,delivery_business_days,valid_until,created_at,order_id").eq("request_id",id).order("version",{ascending:false}).limit(30),
   db.from("fiscal_analysis_messages").select("id,sender_role,body,created_at").eq("request_id",id).order("created_at",{ascending:true}).limit(100),
   db.from("fiscal_analysis_attachments").select("id,original_filename,size_bytes,created_at,visible_to_client,uploaded_by_role,media_type").eq("request_id",id).order("created_at",{ascending:false}).limit(100),
   db.from("fiscal_analysis_events").select("id,event_type,created_at").eq("request_id",id).order("created_at",{ascending:false}).limit(30)
@@ -106,6 +99,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
   </div>
   {query.email==="aceito"&&<p className={css.message} role="status">Proposta aceita pelo servidor de e-mail. O WhatsApp, quando escolhido, pode ser enviado manualmente.</p>}
   {(query.mensagem==="1"||query.arquivo==="1"||query.situacao==="1")&&<p className={css.message} role="status">Operação registrada com sucesso.</p>}
+  {query.revisao==="1"&&<p className={css.message} role="status">Nova versão criada como rascunho. Confira os dados e envie novamente por e-mail, quando estiver pronta.</p>}
   {query.salvo==="1"&&<p className={css.message} role="status">Rascunho salvo. Nenhum e-mail ou WhatsApp foi enviado.</p>}
   {query.erro&&<p className={css.error} role="alert">{errors[query.erro]??"Não foi possível concluir a ação."}</p>}
   <div className={css.grid}>
@@ -116,7 +110,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
     <p><strong>WhatsApp</strong><br/>{request.customer_phone}</p>
     <p><strong>Aviso solicitado</strong><br/>{request.preferred_contact==="whatsapp"?"E-mail obrigatório + WhatsApp manual":"E-mail obrigatório"}</p>
     <p><strong>Recebido em</strong><br/>{date(request.created_at)}</p>
-    <p className={css.status}>Situação: {request.status.replaceAll("_"," ")}</p>
+    <p className={css.status}>Situação: {fiscalRequestLabel(request.status)}</p>
    </section>
    <section className={css.section}>
     <h2>Dúvida apresentada</h2>
@@ -124,9 +118,9 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
     <p className={css.note}>Os documentos são opcionais no envio inicial. Complementos poderão ser solicitados posteriormente.</p>
    </section>
   </div>
-  <section className={css.section}>
+  <section className={css.section} id="preparar-proposta">
    <h2>Preparar Proposta</h2>
-   {!canDraft?<p className={css.note}>Esta solicitação não permite novos rascunhos no momento. Uma proposta enviada ou aceita não pode ter o valor alterado.</p>:
+   {!canDraft?<p className={css.note}>Esta solicitação não permite editar o rascunho aqui. Consulte a versão enviada abaixo; só será possível revisar uma Proposta que ainda não tenha pedido ou cobrança.</p>:
    <form action={saveFiscalAnalysisQuoteDraft} className={css.form}>
     <input type="hidden" name="request_id" value={request.id}/>
     <label>Escopo da análise<textarea name="scope" rows={5} minLength={10} maxLength={10000} required defaultValue={inputDefault?.scope??""} placeholder="Defina precisamente a operação e a questão que serão analisadas."/></label>
@@ -182,8 +176,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
   <section className={css.section}><h2>Versões de Proposta</h2>
    {qs.error?<p className={css.error}>Não foi possível consultar as Propostas.</p>:
    quoteList.length===0?<p className={css.note}>Nenhuma Proposta preparada.</p>:
-   <div className={css.tableScroll}><table className={css.table}><thead><tr><th>Versão</th><th>Valor</th><th>Prazo</th><th>Validade</th><th>Status</th><th>Documento</th></tr></thead>
-   <tbody>{quoteList.map(q=><tr key={q.id}><td>v{q.version}</td><td>{money(q.amount_cents)}</td><td>{q.delivery_business_days} dias úteis</td><td>{q.status==="draft"?"3 dias após envio":fiscalProposalExpiresLabel(q.valid_until)}</td><td>{q.status==="draft"?"Rascunho":q.status}</td><td><div style={{display:"flex",gap:12,flexWrap:"wrap"}}><Link className={css.link} href={"/torre/analises-fiscais/"+request.id+"/proposta/"+q.id+"/visualizar"}>Ver Proposta</Link><a className={css.link} href={"/torre/analises-fiscais/"+request.id+"/proposta/"+q.id} target="_blank" rel="noopener noreferrer">PDF</a></div></td></tr>)}</tbody></table></div>}
+   <TorreQuoteInline quotes={quoteList} requestId={request.id} requestStatus={request.status} requestPaid={Boolean(request.paid_at)}/>}
   </section>
   <div className={css.grid}>
    <section className={css.section}><h2>Documentos anexados</h2>
@@ -202,7 +195,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
   <section className={css.section}><h2>Histórico da solicitação</h2>
     {history.error?<p className={css.error}>Histórico indisponível.</p>:
      !history.data?.length?<p className={css.note}>Nenhum evento registrado ainda.</p>:
-     <ul>{(history.data as Event[]).map(e=><li key={e.id}>{date(e.created_at)} · {e.event_type}</li>)}</ul>}
+     <ul>{(history.data as Event[]).map(e=><li key={e.id}>{date(e.created_at)} · {fiscalEventLabel(e.event_type)}</li>)}</ul>}
   </section>
  </main>;
 }

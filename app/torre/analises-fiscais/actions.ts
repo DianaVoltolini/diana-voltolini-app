@@ -80,3 +80,36 @@ export async function saveFiscalAnalysisQuoteDraft(form:FormData){
  revalidatePath(`/torre/analises-fiscais/${requestId}`);
  redirect(`/torre/analises-fiscais/${requestId}?salvo=1`);
 }
+
+/** Cria uma nova versão para reenvio. Nunca altera a Proposta emitida nem uma já vinculada a pedido. */
+export async function reviseFiscalAnalysisQuoteBeforeOrder(form:FormData){
+ const {userId}=await requireAdmin();
+ const requestId=read(form,"request_id",36);
+ const quoteId=read(form,"quote_id",36);
+ if(!uuid.test(requestId)||!uuid.test(quoteId))redirect("/torre/analises-fiscais?erro=solicitacao");
+ const scope=read(form,"scope");
+ const notes=read(form,"notes",3000);
+ const amountCents=parseCents(read(form,"amount",30));
+ const days=Number(read(form,"delivery_business_days",5));
+ if(scope.length<10||scope.length>10000||notes.length>3000||
+    amountCents===null||!Number.isInteger(days)||days<1||days>90){
+  fail(requestId,"validacao");
+ }
+ // Somente a RPC decide, sob locks, se há pedido ou cobrança. Qualquer erro
+ // deixa a Proposta e o histórico originais intocados.
+ const db=getSupabaseAdmin();
+ const {data,error}=await db.rpc("revise_fiscal_analysis_quote_before_order",{
+  p_request_id:requestId,p_quote_id:quoteId,p_scope:scope,
+  p_notes:notes,p_amount_cents:amountCents,p_delivery_business_days:days,
+  p_actor_user_id:userId
+ });
+ if(error||typeof data!=="string"){
+  console.error("[fiscal-analysis-revision] blocked",{
+   requestId,code:error?.code??"missing_result"
+  });
+  fail(requestId,"revisao_bloqueada");
+ }
+ revalidatePath("/torre/analises-fiscais");
+ revalidatePath("/torre/analises-fiscais/"+requestId);
+ redirect("/torre/analises-fiscais/"+requestId+"?revisao=1#preparar-proposta");
+}

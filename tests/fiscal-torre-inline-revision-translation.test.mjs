@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const detail=read("app/torre/analises-fiscais/[id]/page.tsx");
+const preview=read("app/torre/analises-fiscais/[id]/TorreQuoteInline.tsx");
+const actions=read("app/torre/analises-fiscais/actions.ts");
+const sql=read("supabase/migrations/20261205_fiscal_quote_revision_before_order.sql");
+const labels=read("lib/fiscal/analysis-torre-labels.ts");
+test("situações de solicitação, proposta e histórico em português",()=>{
+ assert.match(detail,/fiscalRequestLabel\(request\.status\)/);
+ assert.match(detail,/fiscalEventLabel\(e\.event_type\)/);
+ assert.match(preview,/fiscalQuoteLabel\(q\.status\)/);
+ assert.match(labels,/awaiting_payment:"Aguardando pagamento"/);
+ assert.match(labels,/accepted:"Aceita — contratação iniciada"/);
+ assert.match(labels,/quote_order_reserved:"Proposta aprovada — pedido reservado"/);
+ assert.doesNotMatch(detail,/request\.status\.replaceAll/);
+});
+test("Ver Proposta abre campos originais no mesmo endereço, sem PDF",()=>{
+ assert.match(detail,/<TorreQuoteInline/);
+ assert.match(preview,/useState<string\|null>/);
+ assert.match(preview,/setSelected\(/);
+ assert.match(preview,/Ver Proposta/);
+ assert.match(preview,/whiteSpace:"pre-wrap"/);
+ assert.match(preview,/quote\.scope/);
+ assert.match(preview,/quote\.notes/);
+});
+test("edição está bloqueada com pedido ou pagamento; reenvio exige nova versão",()=>{
+ assert.match(preview,/quote\.status==="sent"&&!quote\.order_id&&!requestPaid/);
+ assert.match(preview,/requestStatus==="quote_sent"/);
+ assert.match(preview,/reviseFiscalAnalysisQuoteBeforeOrder/);
+ assert.match(actions,/await requireAdmin\(\)/);
+ assert.match(actions,/rpc\("revise_fiscal_analysis_quote_before_order"/);
+ assert.match(sql,/for update/);
+ assert.match(sql,/q\.order_id is not null/);
+ assert.match(sql,/r\.paid_at is not null/);
+ assert.match(sql,/exists\(select 1 from public\.orders o/);
+ assert.match(sql,/set status='revoked'/);
+ assert.match(sql,/p_request_id,q\.version\+1,'draft'/);
+ assert.match(sql,/grant execute on function public\.revise_fiscal_analysis_quote_before_order/);
+ assert.doesNotMatch(preview,/\.insert\(|blingRequest|\.update\(/);
+});
