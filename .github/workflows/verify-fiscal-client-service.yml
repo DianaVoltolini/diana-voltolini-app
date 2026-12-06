@@ -21,6 +21,6 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: node --test tests/fiscal-markdown-report.test.mjs tests/fiscal-complementary-form.test.mjs tests/fiscal-customer-design-feedback.test.mjs tests/fiscal-analysis-purchases-contract-scope.test.mjs tests/fiscal-analysis-service-workflow.test.mjs tests/fiscal-analysis-contracted-list.test.mjs tests/fiscal-customer-pending-payment-display.test.mjs tests/fiscal-analysis-financial-access.test.mjs
+      - run: node --test tests/fiscal-report-pdf-email.test.mjs tests/fiscal-analysis-service-notifications.test.mjs tests/fiscal-markdown-report.test.mjs tests/fiscal-complementary-form.test.mjs tests/fiscal-customer-design-feedback.test.mjs tests/fiscal-analysis-purchases-contract-scope.test.mjs tests/fiscal-analysis-service-workflow.test.mjs tests/fiscal-analysis-contracted-list.test.mjs tests/fiscal-customer-pending-payment-display.test.mjs tests/fiscal-analysis-financial-access.test.mjs
       - run: npm run lint
       - run: npm run build
