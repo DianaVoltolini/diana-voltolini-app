@@ -43,6 +43,7 @@ export async function saveCommerceV2Product(form: FormData) {
   const code = read(form, "code", 60).toUpperCase();
   const name = read(form, "name", 180);
   const productType = read(form, "product_type", 40);
+  const pricingMode = read(form, "pricing_mode", 20);
   const description = read(form, "description", 8000);
   const deliveryDescription = read(form, "delivery_description", 4000);
   const salesPageUrl = read(form, "sales_page_url", 500);
@@ -68,6 +69,13 @@ export async function saveCommerceV2Product(form: FormData) {
   }
 
   const db = getSupabaseAdmin();
+  if (!["catalog", "individual"].includes(pricingMode) ||
+    (code === "ANALISE-FISCAL-INDIVIDUAL" && pricingMode !== "individual") ||
+    (pricingMode === "individual" && productType !== "service")) destination("preco_modo", id);
+  if (pricingMode === "individual" && code !== "ANALISE-FISCAL-INDIVIDUAL") {
+    const {data:legacy,error} = await db.from("products").select("id").ilike("code",code.replaceAll("_","\\_")).limit(1);
+    if (error || legacy?.length) destination("preco_modo_vinculado", id);
+  }
   const materialIds = [...new Set(form.getAll("eligible_material_ids").map(String))];
   const originalIds = [...new Set(form.getAll("original_material_ids").map(String))];
   const manageMaterials = form.get("manage_materials") === "yes";
@@ -88,7 +96,7 @@ export async function saveCommerceV2Product(form: FormData) {
     const current = (data ?? []).map(row => row.material_id);
     if (error || current.length !== originalIds.length || current.some(value => !originalIds.includes(value))) destination("materiais_conflito", id);
   }
-  const managePrice = form.get("manage_price") === "yes";
+  const managePrice = pricingMode === "catalog" && form.get("manage_price") === "yes";
   const normalText = read(form, "regular_price", 30), promoText = read(form, "promotional_price", 30);
   const start = read(form, "promo_starts_on", 10), end = read(form, "promo_ends_on", 10);
   const normal = normalText ? moneyToCents(normalText) : null;
@@ -139,7 +147,7 @@ export async function saveCommerceV2Product(form: FormData) {
     revalidatePath("/torre/comercio-v2/ofertas");
   }
   const common = {
-    name, product_type: productType,
+    name, product_type: productType, pricing_mode: pricingMode,
     description: optional(description),
     delivery_description: optional(deliveryDescription),
     sales_page_url: optional(salesPageUrl),
@@ -150,6 +158,7 @@ export async function saveCommerceV2Product(form: FormData) {
     const { data: existing, error: lookupError } = await db
       .from("commerce_v2_products").select("id,code,product_type,sales_product_id,student_delivery_active").eq("id", id).maybeSingle();
     if (lookupError || !existing) destination("indisponivel", id);
+    if (pricingMode === "individual" && existing.sales_product_id && code !== "ANALISE-FISCAL-INDIVIDUAL") destination("preco_modo_vinculado", id);
     if (productType === "service" && existing.product_type !== "service") {
       const [links, schedules] = await Promise.all([
         db.from("commerce_v2_material_product_eligibility").select("material_id").eq("product_id", id).limit(1),
