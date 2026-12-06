@@ -16,3 +16,16 @@ test("confirmação para o cliente depois da gravação única",()=>{
  assert.ok(action.indexOf('notifyFiscalAnalysisService(id,"complementary_received")')>action.indexOf('if(error)'));
  assert.match(read("lib/fiscal/analysis-notifications.ts"),/complementary_received:\{[^\n]+to:"client"/);
 });
+
+test("layout editorial e identidade da entrega",()=>{
+ const pdf=read("lib/fiscal/analysis-report-pdf.ts");
+ assert.match(pdf,/logo-light\.png/);
+ assert.match(pdf,/Apresentação/);
+ assert.match(pdf,/contextualiza/);
+ assert.match(pdf,/pages\.length/);
+ assert.match(pdf,/addAnnot/);
+ assert.match(pdf,/assinatura-fiscal/);
+ const web=read("components/fiscal-analysis-report.tsx");
+ assert.match(web,/ANÁLISE FISCAL INDIVIDUAL</);
+ assert.match(web,/assinatura-fiscal/);
+});

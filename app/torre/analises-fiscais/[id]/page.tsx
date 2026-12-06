@@ -132,7 +132,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
     {query.relatorio==="salvo"&&<p className={css.message}>Rascunho salvo. Confira a prévia antes de enviar.</p>}
     {query.relatorio==="enviado"&&<p className={css.message}>Análise disponibilizada ao cliente.</p>}
     {reportError&&<p className={css.error}>Não foi possível consultar o relatório.</p>}
-    {showDelivery&&initialInfo&&!reportError&&!report?.published_at&&<div className={css.form}><h3>Elaborar análise fiscal</h3><ReportEditor key={report?.updated_at??"new"} id={id} title={report?.title??"Análise Fiscal Individualizada"} body={report?.body??""} version={report?.updated_at??""}/></div>}
+    {showDelivery&&initialInfo&&!reportError&&!report?.published_at&&<div className={css.form}><h3>Elaborar análise fiscal</h3><ReportEditor key={report?.updated_at??"new"} id={id} title={report?.title??"Análise Fiscal Individual"} body={report?.body??""} version={report?.updated_at??""}/></div>}
     {report&&<div className={css.form}><h3>{report.published_at?"Análise enviada":"Prévia da versão salva"}</h3><FiscalAnalysisReport title={report.title} body={report.body} protocol={request.protocol??id.slice(0,8)} publishedAt={report.published_at}/>{showDelivery&&!report.published_at&&<form action={publishFiscalReport} className={css.actions}><input type="hidden" name="request_id" value={id}/><input type="hidden" name="version" value={report.updated_at}/><button className={css.button} type="submit">Enviar versão salva e concluir análise</button></form>}</div>}
     {showDelivery&&<div className={css.form}>
      <form action={uploadFiscalAdminFile} className={css.form} encType="multipart/form-data">
