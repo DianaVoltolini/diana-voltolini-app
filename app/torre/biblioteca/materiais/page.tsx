@@ -11,6 +11,11 @@ export const metadata: Metadata = { title: "Meus Materiais | Biblioteca" };
 
 type Query = { produto?: string; salvo?: string; excluido?: string; restaurado?: string; erro?: string };
 const errors: Record<string, string> = {
+  landing: "Não foi possível consultar as Landing Pages.",
+  landing_arquivo: "Não é possível arquivar um material usado por uma landing publicada. Altere a entrega na landing primeiro.",
+  landing_pdf: "Para vincular uma landing, o material deve ser um PDF.",
+  landing_conflito: "Os vínculos das landing pages mudaram ou estão publicados. Reabra o cadastro.",
+  landing_parcial: "Material salvo, mas nem todos os vínculos da landing foram atualizados. Confira o cadastro.",
   validacao: "Confira os dados informados.",
   arquivo: "Arquivo inválido ou maior que 25 MB.",
   capa: "A capa deve ser PNG, JPG ou WebP e ter no máximo 5 MB.",
@@ -27,7 +32,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
   await requireAdmin();
   const query = await searchParams;
   const db = getSupabaseAdmin();
-  const [productsResult, initialMaterialsResult, eligibilityResult, typesResult, subjectsResult] = await Promise.all([
+  const [productsResult, initialMaterialsResult, eligibilityResult, typesResult, subjectsResult, landingsResult] = await Promise.all([
     db.from("commerce_v2_products").select("id,code,name").order("name").limit(500),
     db.from("commerce_v2_materials")
       .select("id,product_id,title,description,category,subject_code,original_filename,file_mime,file_size,storage_path,is_archived,available_to_student,created_at,updated_at")
@@ -35,6 +40,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
     db.from("commerce_v2_material_product_eligibility").select("material_id,product_id").limit(5000),
     db.from("commerce_v2_material_types").select("code,name,is_active").order("name").limit(500),
     db.from("commerce_v2_material_subjects").select("code,name,is_active").order("name").limit(500),
+    db.from("marketing_landings").select("id,title,slug,material_id").order("title").limit(500),
   ]);
 
   // Em ambientes ainda sem a coluna opcional de liberação, manter a Biblioteca
@@ -84,7 +90,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
       {!eligibilityAvailable && <p className={styles.note} role="status">Os vínculos adicionais entre materiais e produtos não puderam ser consultados. Exibindo o produto principal de cada cadastro até a regularização da consulta.</p>}
       {(productsResult.error || materialsResult.error || typesResult.error || subjectsResult.error)
         ? <p className={styles.error} role="alert">Não foi possível consultar a Biblioteca de Materiais.</p>
-        : <MaterialsTable materials={materials} products={products} types={types} subjects={subjects} initialProduct={chosenProduct ?? ""} />}
+        : <MaterialsTable materials={materials} products={products} types={types} subjects={subjects} landings={landingsResult.data??[]} landingsError={Boolean(landingsResult.error)} initialProduct={chosenProduct ?? ""} />}
       {!productsResult.error && !materialsResult.error && materials.length === 500 &&
         <p className={styles.note}>Mostrando os 500 registros mais recentes. A paginação será incluída antes de ultrapassar esse limite.</p>}
     </section>
