@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=p=>readFileSync(p,"utf8");
+test("PDF somente para o titular e após publicação",()=>{
+ const route=read("app/api/fiscal-analysis/reports/[id]/route.ts");
+ assert.match(route,/getFiscalClientRequest\(id\)/);
+ assert.match(route,/status!=="completed"/);
+ assert.match(route,/not\("published_at","is",null\)/);
+ assert.match(route,/private, no-store/);
+ assert.match(route,/application\/pdf/);
+ assert.match(read("app/painel/analises-fiscais/[id]/page.tsx"),/Baixar relatório em PDF/);
+});
+test("confirmação para o cliente depois da gravação única",()=>{
+ const action=read("app/painel/analises-fiscais/complementary-action.ts");
+ assert.ok(action.indexOf('notifyFiscalAnalysisService(id,"complementary_received")')>action.indexOf('if(error)'));
+ assert.match(read("lib/fiscal/analysis-notifications.ts"),/complementary_received:\{[^\n]+to:"client"/);
+});
