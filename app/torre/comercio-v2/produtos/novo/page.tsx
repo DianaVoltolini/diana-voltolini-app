@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { saveCommerceV2Product } from "../actions";
 import css from "../../commercial.module.css";
+import PricingModeFields from "./PricingModeFields";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
@@ -20,6 +21,8 @@ const messages: Record<string,string> = {
   materiais_validacao: "Confira os materiais selecionados. Serviços não recebem materiais.",
   materiais_conflito: "Os vínculos mudaram desde que você abriu o cadastro. Confira a seleção atual.",
   materiais_salvar: "O produto foi salvo, mas nem todos os vínculos puderam ser atualizados. Confira a seleção atual.",
+  preco_modo: "Escolha uma forma de precificação válida. A proposta individual é exclusiva de serviços; a Análise Fiscal Individual mantém sua proposta.",
+  preco_modo_vinculado: "Este serviço já está conectado às vendas. O fluxo individual precisa ser configurado antes de mudar a forma de precificação.",
   preco_validacao: "Confira os valores e as duas datas da promoção. O valor promocional deve ser menor que o normal.",
   preco_conflito: "O preço foi alterado ou há mais de uma oferta. Confira o cadastro antes de salvar.",
   preco_salvar: "O produto foi salvo, mas o preço não pôde ser atualizado. Confira os dados atuais.",
@@ -29,7 +32,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
-    .select("id,code,name,product_type,description,delivery_description,sales_page_url")
+    .select("id,code,name,product_type,description,delivery_description,sales_page_url,pricing_mode,sales_product_id")
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
   const acceptsMaterials = !product || product.product_type !== "service";
@@ -76,6 +79,8 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
         <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem habilita vendas automaticamente.</p>
         <h2>Preços e ofertas</h2>
+        <PricingModeFields initialMode={product?.pricing_mode==="individual"?"individual":"catalog"}
+          individualOnly={product?.code==="ANALISE-FISCAL-INDIVIDUAL"} catalogOnly={Boolean(product?.sales_product_id && product?.code!=="ANALISE-FISCAL-INDIVIDUAL")}>
         {priceReady ? <>
           <input type="hidden" name="manage_price" value="yes"/>
           <input type="hidden" name="offer_id" value={offer?.id??""}/>
@@ -90,6 +95,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
           </div>
           <p className={css.note}>Para cadastrar promoção, informe o valor promocional e as duas datas. Para produtos conectados, o preço vigente será consultado pelo checkout. Não habilita vendas automaticamente.</p>
         </> : <p role="alert" className={css.error}>Não foi possível consultar uma oferta única. Os preços permanecerão inalterados.</p>}
+        </PricingModeFields>
         {acceptsMaterials && <fieldset className={css.materialChoices} id="materiais">
           <legend>Quais materiais fazem parte deste produto?</legend>
           <p className={css.note}>Opcional. Marque os materiais da Biblioteca. Os vínculos serão atualizados também em Meus Materiais ao salvar. Desmarcar retira a programação de entrega deste produto.</p>

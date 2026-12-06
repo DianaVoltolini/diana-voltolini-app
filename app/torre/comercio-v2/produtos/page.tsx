@@ -8,7 +8,7 @@ import css from "../commercial.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Produtos | Área Comercial" };
 type Query = { salvo?: string; erro?: string; excluido?: string; linkSalvo?: string; tipo?: string };
-type Product = { id:string; code:string; name:string; product_type:string; created_at:string };
+type Product = { id:string; code:string; name:string; product_type:string; pricing_mode:string; created_at:string };
 type Assignment = { product_id:string; material_id:string; release_mode:string; release_date:string|null };
 type Material = { id:string; title:string; available_to_student:boolean };
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
@@ -28,7 +28,7 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const [p,a,m,e,encounters,links]=await Promise.all([
-    db.from("commerce_v2_products").select("id,code,name,product_type,created_at").order("created_at",{ascending:false}).limit(500),
+    db.from("commerce_v2_products").select("id,code,name,product_type,pricing_mode,created_at").order("created_at",{ascending:false}).limit(500),
     db.from("commerce_v2_product_materials").select("product_id,material_id,release_mode,release_date").limit(5000),
     db.from("commerce_v2_materials").select("id,title,available_to_student").eq("is_archived",false).limit(5000),
     db.from("commerce_v2_material_product_eligibility").select("product_id,material_id").limit(5000),
@@ -61,7 +61,7 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
       </nav>
       <h2>Cadastros ({filtered.length})</h2>
       <div className={css.tableScroll}><table className={css.table}>
-        <thead><tr><th>Código</th><th>Produto</th><th>Tipo</th><th>Materiais para entrega</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Código</th><th>Produto</th><th>Tipo</th><th>Precificação</th><th>Materiais para entrega</th><th>Ações</th></tr></thead>
         <tbody>{filtered.map(product=>{
           const isService = product.product_type === "service";
           const included=assignments.filter(x=>x.product_id===product.id);
@@ -69,6 +69,7 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
           return <tr key={product.id}>
             <td>{product.code}</td><td><strong>{product.name}</strong></td>
             <td>{types[product.product_type]??product.product_type}</td>
+            <td>{product.pricing_mode==="individual"?"Proposta individual":"Preço no cadastro"}</td>
             <td>{isService ? "Atendimento próprio" : <>{included.length?<div style={{display:"grid",gap:6}}>{included.map(x=><div key={x.material_id}>
               <strong>{names.get(x.material_id)?.title??"Material indisponível"}</strong>
               <small>{x.release_mode==="after_payment"?"Após pagamento confirmado":x.release_date?"A partir de "+x.release_date.split("-").reverse().join("/"):"Data não definida"}</small>
@@ -84,7 +85,7 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
               <Link className={css.secondary} href={"/torre/comercio-v2/produtos/excluir?produto="+encodeURIComponent(product.id)}>Excluir</Link>
             </div></td>
           </tr>;
-        })}{!filtered.length&&<tr><td colSpan={5}>Nenhum cadastro nesta seleção.</td></tr>}</tbody>
+        })}{!filtered.length&&<tr><td colSpan={6}>Nenhum cadastro nesta seleção.</td></tr>}</tbody>
       </table></div>
       <p className={css.note}>A lista mostra apenas materiais com liberação configurada em Produtos → Configurar entregas. Os materiais associados na Biblioteca podem ainda não estar programados para liberação.</p>
     </section>}
