@@ -13,7 +13,7 @@ function inline(t:Token):string{
  if(t.type==="br")return "\n";
  return t.tokens?.map(inline).join("")??t.text??t.raw??"";
 }
-export async function buildFiscalReportPdf(data:{title:string;body:string;protocol:string;publishedAt:string}){
+export async function buildFiscalReportPdf(data:{title:string;body:string;protocol:string;publishedAt:string;preview?:boolean}){
  const pdf=await PDFDocument.create();pdf.setTitle(clean(data.title));pdf.setAuthor("Diana Voltolini");
  const regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold),serif=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const logo=await pdf.embedPng(await readFile(join(process.cwd(),"public","brand","logo-light.png")));
@@ -52,7 +52,7 @@ export async function buildFiscalReportPdf(data:{title:string;body:string;protoc
  paragraph("RELATÓRIO TÉCNICO | ANÁLISE FISCAL INDIVIDUAL",bold,11,0,24,gold);
  paragraph(data.title,serif,29,0,20,navy);
  paragraph("Orientação tributária aplicada à realidade da sua empresa.",regular,15,0,28,ink);
- y-=18;paragraph("Protocolo: "+data.protocol,bold,12,0,7,navy);paragraph("Data da entrega: "+new Intl.DateTimeFormat("pt-BR",{dateStyle:"long",timeZone:"America/Sao_Paulo"}).format(new Date(data.publishedAt)),regular,11);
+ y-=18;paragraph("Protocolo: "+data.protocol,bold,12,0,7,navy);paragraph((data.preview?"Prévia interna - versão salva em: ":"Data da entrega: ")+new Intl.DateTimeFormat("pt-BR",{dateStyle:"long",timeZone:"America/Sao_Paulo"}).format(new Date(data.publishedAt)),regular,11);
  page.drawRectangle({x:M,y:117,width:C,height:78,color:cream});page.drawText("CONHECIMENTO FISCAL NA PRÁTICA",{x:M+16,y:166,font:bold,size:10,color:gold});page.drawText("Diana Voltolini",{x:M+16,y:144,font:serif,size:18,color:navy});page.drawText("Especialista em Faturamento e Inteligência Fiscal",{x:M+16,y:128,font:regular,size:10,color:ink});
  next();heading("Apresentação",2,0);paragraph("Este relatório foi preparado a partir das informações fornecidas na contratação, para esclarecer as dúvidas apresentadas e orientar a aplicação prática da legislação na rotina fiscal e de faturamento.",regular,12);paragraph("Leia primeiro a contextualização e a análise técnica. Os exemplos e orientações complementam a fundamentação legal e ajudam na conferência das operações.",regular,11);y-=10;
  blocks(marked.lexer(data.body,{gfm:true}) as unknown as Token[]);

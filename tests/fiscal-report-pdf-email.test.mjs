@@ -45,3 +45,14 @@ test("revisão exige administração, pagamento, publicação e versão vigente"
  assert.match(action,/not\("published_at","is",null\)/);
  assert.match(read("app/torre/analises-fiscais/[id]/page.tsx"),/Editar entrega publicada/);
 });
+
+test("PDF administrativo exige administrador e permite conferir a versão salva",()=>{
+ const route=read("app/api/fiscal-analysis/reports/[id]/route.ts");
+ assert.ok(route.includes('searchParams.get("admin")==="1"'));
+ assert.ok(route.includes("try{await requireAdmin();}catch{return new Response(null,{status:404});}"));
+ assert.ok(route.includes('admin?query:query.not("published_at","is",null)'));
+ assert.ok(route.includes("!record?.paid_at"));
+ const torre=read("app/torre/analises-fiscais/[id]/page.tsx");
+ assert.match(torre,/Baixar relatório em PDF/);
+ assert.match(torre,/Baixar prévia em PDF/);
+});
