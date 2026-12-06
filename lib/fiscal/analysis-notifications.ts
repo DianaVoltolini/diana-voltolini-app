@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import {getFiscalAnalysisEmail} from "./analysis-email-template";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 
 export type FiscalNotificationKind="admin_message"|"client_message"|"client_file"|"admin_file"|"status_awaiting_client"|"status_in_progress"|"status_completed"|"complementary_received";
@@ -48,18 +49,20 @@ export async function notifyFiscalAnalysisService(requestId:string,kind:FiscalNo
  if(!Number.isInteger(port)||port<1||port>65535){await log("not_configured");return;}
  const url=(config.to==="client"?CLIENT_URL:ADMIN_URL)+encodeURIComponent(requestId);
  const protocol=row.protocol||requestId.slice(0,8);
- const subject="Análise Fiscal Individual · "+config.title+" · "+protocol;
+ const fallbackSubject="Análise Fiscal Individual · "+config.title+" · "+protocol;
  const greeting=config.to==="client"?"Olá, "+row.customer_name+".":"Olá.";
+ const template=await getFiscalAnalysisEmail(`fiscal_analysis_${kind}`,{subject:fallbackSubject,body:greeting+"\n\n"+config.message,cta_label:"Acessar atendimento"},{nome:config.to==="client"?(row.customer_name??"Cliente"):"",protocolo:protocol});
+ const subject=template.subject;
  const fromAddress=process.env.SMTP_FROM_EMAIL||user;
  const fromName=(process.env.SMTP_FROM_NAME||"Diana Voltolini").replace(/[\r\n"]/g,"");
- const text=[greeting,"",config.message,"","Acesse o atendimento: "+url,"",
+ const text=[template.body,"",template.cta_label+": "+url,"",
   "Diana Voltolini · Especialista em Faturamento e Inteligência Fiscal"].join("\n");
  const html=`<!doctype html><html lang="pt-BR"><body style="margin:0;padding:24px;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#102033">
  <div style="max-width:640px;margin:auto;background:#fff;border:1px solid #d6e0e8;border-top:5px solid #c9a227;border-radius:9px;overflow:hidden">
  <div style="text-align:center;padding:24px 28px"><img src="https://app.dianavoltolini.com.br/brand/logo-light.png" alt="Diana Voltolini" width="175" style="max-width:80%;height:auto"></div>
- <div style="padding:0 32px 32px"><h1 style="font-family:Georgia,serif;font-size:25px;line-height:1.3">${escapeHtml(config.title)}</h1>
- <p>${escapeHtml(greeting)}</p><p style="line-height:1.7">${escapeHtml(config.message)}</p>
- <p style="text-align:center;margin:28px 0"><a href="${escapeHtml(url)}" style="background:#c9a227;color:#102033;padding:14px 22px;border-radius:7px;font-weight:700;text-decoration:none;display:inline-block">Acessar atendimento</a></p>
+ <div style="padding:0 32px 32px"><h1 style="font-family:Georgia,serif;font-size:25px;line-height:1.3">${escapeHtml(subject)}</h1>
+ <p style="white-space:pre-line;line-height:1.7">${escapeHtml(template.body)}</p>
+ <p style="text-align:center;margin:28px 0"><a href="${escapeHtml(url)}" style="background:#c9a227;color:#102033;padding:14px 22px;border-radius:7px;font-weight:700;text-decoration:none;display:inline-block">${escapeHtml(template.cta_label)}</a></p>
  <p style="font-size:12px;color:#647381">Para proteger suas informações, documentos e mensagens ficam somente na área restrita.</p></div>
  <div style="text-align:center;background:#f7f9fb;border-top:1px solid #d6e0e8;padding:18px;font-size:11px;color:#536372">DIANA VOLTOLINI · ESPECIALISTA EM FATURAMENTO E INTELIGÊNCIA FISCAL</div>
  </div></body></html>`;
