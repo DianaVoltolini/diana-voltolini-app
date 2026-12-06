@@ -31,12 +31,17 @@ export async function saveLandingWithFeedback(_previous:LandingSaveState,f:FormD
   if(status==="published"&&!delivery)return fail("Para publicar, selecione um PDF de Meus Materiais ou salve como rascunho.");
   // A criação é sempre em rascunho: a etapa obrigatória seguinte é o modelo de entrega.
   if(status==="published"&&!id)return fail("Primeiro salve a landing como rascunho; depois configure o modelo de e-mail antes de publicar.");
+  const {data:shared,error:sharedError}=await db.from("marketing_email_templates").select("id,subject,body,cta_label").eq("event_key","free_material_delivery").eq("kind","transactional").eq("active",true).maybeSingle();
+  if(sharedError)return fail("Não foi possível consultar o modelo padrão.");
   if(status==="published"){
     const {data:models,error:modelError}=await db.from("marketing_email_templates")
       .select("id,subject,body").eq("landing_id",id).eq("active",true)
       .eq("auto_enabled",true).eq("audience_kind","leads").eq("kind","manual").is("interest",null).limit(2);
     if(modelError)return fail("Não foi possível validar o modelo de e-mail. A publicação foi bloqueada.");
-    if(!models||models.length!==1||!models[0].subject?.trim()||!models[0].body?.trim())
+    if(shared && models?.length===0){
+      const {error:identityError}=await db.from("marketing_email_templates").insert({name:("Registro de entrega — "+slug).slice(0,120),subject:shared.subject,body:shared.body,cta_label:shared.cta_label,kind:"manual",audience_kind:"leads",landing_id:id,active:true,auto_enabled:true,auto_include_existing:false,event_key:"free_material_scope_"+id});
+      if(identityError)return fail("Não foi possível preparar o histórico de entrega. Tente novamente.");
+    } else if(!models||models.length!==1||!models[0].subject?.trim()||!models[0].body?.trim())
       return fail("Publicação bloqueada: configure um único modelo de e-mail ativo e automático para esta landing, sem filtro de interesse.");
   }
   try{
@@ -57,7 +62,7 @@ export async function saveLandingWithFeedback(_previous:LandingSaveState,f:FormD
     revalidatePath("/torre/landings");
     revalidatePath("/torre/modelos-email/editor");
     revalidatePath("/l/"+slug);
-    return {status:"success",message:!id?"Landing salva como rascunho. Próxima etapa: configurar o e-mail de entrega.":"Landing salva com sucesso.",savedId:saved.id,...(!id?{nextStep:"email" as const}:{})};
+    return {status:"success",message:!id?(shared?"Landing salva como rascunho. Revise e publique quando desejar.":"Landing salva como rascunho. Próxima etapa: configurar o e-mail de entrega."):"Landing salva com sucesso.",savedId:saved.id,...(!id&&!shared?{nextStep:"email" as const}:{})};
   }catch(error){
     console.error("[landing-save] unexpected error",error);
     return fail("Ocorreu uma falha no servidor ao salvar. Tente novamente; os campos permanecem preenchidos.");

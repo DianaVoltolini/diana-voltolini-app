@@ -11,6 +11,7 @@ export default async function EditLanding({searchParams}:{searchParams:Promise<{
  const db=getSupabaseAdmin();
  const {data,error}=id?await db.from("marketing_landings").select("*").eq("id",id).maybeSingle():{data:null,error:null};
  if(id&&(!data||error))notFound();
+ const {data:shared}=await db.from("marketing_email_templates").select("id").eq("event_key","free_material_delivery").eq("kind","transactional").eq("active",true).maybeSingle();
  const {data:emailModels}=data?await db.from("marketing_email_templates")
   .select("id,name,active,auto_enabled,audience_kind,kind,interest,subject,body").eq("landing_id",data.id):{data:[]};
  const {data:materials,error:materialsError}=await db.from("commerce_v2_materials")
@@ -22,10 +23,10 @@ export default async function EditLanding({searchParams}:{searchParams:Promise<{
  {data&&<div className={styles.notice} style={{marginBlock:18}}>
  <strong>Etapas de publicação</strong>
  <p>1. Landing e PDF: {delivery?"Concluído":"PDF pendente"}.</p>
- <p>2. E-mail de entrega: {readyModels.length===1?"Modelo automático configurado":"Pendente — publicação bloqueada"}.</p>
- <Link href={readyModels[0]?"/torre/modelos-email/editor?editar="+readyModels[0].id:
- "/torre/modelos-email/editor?landing_id="+data.id}>{readyModels[0]?"Editar modelo de e-mail":"Gerar e configurar modelo de e-mail"}</Link>
- <p>Ao salvar o modelo automático, a landing com PDF será publicada. Se o modelo ficar incompleto, a página permanecerá em rascunho.</p>
+ <p>2. E-mail de entrega: {shared?"Modelo padrão compartilhado":readyModels.length===1?"Modelo automático configurado":"Pendente — publicação bloqueada"}.</p>
+ <Link href={shared?"/torre/modelos-email/editor?editar="+shared.id:readyModels[0]?"/torre/modelos-email/editor?editar="+readyModels[0].id:
+ "/torre/modelos-email/editor?landing_id="+data.id}>{shared?"Editar modelo padrão":readyModels[0]?"Editar modelo de e-mail":"Gerar e configurar modelo de e-mail"}</Link>
+ <p>{shared?"Selecione Publicada no formulário quando o PDF estiver pronto. O modelo padrão será utilizado automaticamente.":"Ao salvar o modelo automático, a landing com PDF será publicada. Se o modelo ficar incompleto, a página permanecerá em rascunho."}</p>
  </div>}
  <LandingEditorForm landing={data} materials={materials??[]} materialsError={Boolean(materialsError)}/></main>;
 }

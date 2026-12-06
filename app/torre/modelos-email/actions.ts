@@ -29,6 +29,16 @@ export async function saveEmailTemplate(_previous:EmailTemplateSaveState=EMAIL_S
  let completionMessage="Modelo salvo com sucesso.";
  try{
   const db=getSupabaseAdmin();
+  const {data:shared,error:sharedError}=await db.from("marketing_email_templates").select("id").eq("event_key","free_material_delivery").eq("active",true).maybeSingle();
+  if(sharedError)return fail("Não foi possível consultar o modelo padrão.");
+  if(shared){
+    if(auto_enabled&&kind==="manual"&&landing_id&&audience_kind==="leads"&&!interest)return fail("A entrega usa o modelo padrão de materiais gratuitos.");
+    if(id){
+      const {data:previous,error}=await db.from("marketing_email_templates").select("event_key,kind,landing_id,audience_kind,auto_enabled,interest").eq("id",id).maybeSingle();
+      if(error||!previous)return fail("Não foi possível consultar o modelo.");
+      if(previous.event_key==="free_material_delivery"||(previous.kind==="manual"&&previous.landing_id&&previous.auto_enabled&&previous.audience_kind==="leads"&&!previous.interest))return fail("Edite o modelo padrão de materiais gratuitos.");
+    }
+  }
   if(selectedLandingCtaId){
    if(!uuid.test(selectedLandingCtaId))return fail("O destino da landing é inválido. Selecione novamente.");
    const {data:landingCta,error:landingCtaError}=await db.from("marketing_landings")
@@ -164,8 +174,9 @@ export async function deleteEmailTemplate(f:FormData){
   redirect(back+"?erro=protegido");
  const db=getSupabaseAdmin();
  const {data:model,error:modelError}=await db.from("marketing_email_templates")
-  .select("id,auto_enabled").eq("id",id).maybeSingle();
+  .select("id,auto_enabled,event_key").eq("id",id).maybeSingle();
  if(modelError||!model)redirect(back+"?erro=excluir");
+ if(model.event_key==="free_material_delivery")redirect(back+"?erro=protegido");
  if(model.auto_enabled)redirect(back+"?erro=automatico");
  // Uma campanha/entrega histórica jamais deve desaparecer com seu modelo.
  const results=await Promise.all([
