@@ -22,6 +22,6 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
  const query=getSupabaseAdmin().from("fiscal_analysis_reports").select("title,body,published_at,updated_at").eq("request_id",id);
  const {data:report,error}=await (admin?query:query.not("published_at","is",null)).maybeSingle();
  if(error||!report)return new Response(null,{status:404});
- const bytes=await buildFiscalReportPdf({title:report.title,body:report.body,protocol,publishedAt:report.published_at??report.updated_at});
+ const bytes=await buildFiscalReportPdf({title:report.title,body:report.body,protocol,publishedAt:report.published_at??report.updated_at,preview:!report.published_at});
  return new Response(new Uint8Array(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":'attachment; filename="'+(!report.published_at?'Previa-':'')+'Analise-'+protocol.replace(/[^a-zA-Z0-9_-]/g,"_")+'.pdf"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }
