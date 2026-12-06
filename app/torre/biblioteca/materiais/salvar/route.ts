@@ -59,6 +59,11 @@ export async function POST(request: NextRequest) {
   const subjectCode = field(form, "subject_code", 40);
   const availableToStudent = form.get("available_to_student") === "yes";
   const eligibleProductIds = [...new Set(form.getAll("eligible_product_ids").map(value=>String(value)))];
+  const manageLandings = category==="material_gratuito" && form.get("manage_landings")==="yes";
+  const selectedLandingIds=[...new Set(form.getAll("landing_ids").map(String))];
+  const originalLandingIds=[...new Set(form.getAll("original_landing_ids").map(String))];
+  if(manageLandings && ([...selectedLandingIds,...originalLandingIds].some(value=>!uuid.test(value)) || selectedLandingIds.length>500 || originalLandingIds.length>500))
+    return back("erro","landing");
   const uploaded = form.get("file");
   const file = uploaded instanceof File && uploaded.size > 0 ? uploaded : null;
   const uploadedCover = form.get("cover");
@@ -98,7 +103,7 @@ export async function POST(request: NextRequest) {
   }
 
   const existingResult = id ? await db.from("commerce_v2_materials")
-    .select("id,product_id,storage_path,original_filename,cover_path,subject_code").eq("id", id).eq("is_archived", false).maybeSingle() : null;
+    .select("id,product_id,storage_path,original_filename,cover_path,subject_code,file_mime").eq("id", id).eq("is_archived", false).maybeSingle() : null;
   if(!allowedType.is_active){
     if(!id)return back("erro","tipo");
     const {data:existingType,error:existingTypeError}=await db.from("commerce_v2_materials")
@@ -112,6 +117,23 @@ export async function POST(request: NextRequest) {
   // Um novo cadastro sempre tem arquivo; na edição, conservar o anexo existente.
   if(!file && !existingResult?.data?.original_filename)
     return back("erro","arquivo");
+
+  // A landing aceita somente PDF ativo. Não quebrar entregas já vinculadas.
+  const linkedLandings=id?await db.from("marketing_landings").select("id,status,material_id").eq("material_id",id):null;
+  if(linkedLandings?.error && (manageLandings || file))return back("erro","landing");
+  const currentLandings=linkedLandings?.data??[];
+  const mime=file?.type??existingResult?.data?.file_mime;
+  if((currentLandings.length || (manageLandings && selectedLandingIds.length)) && mime!=="application/pdf")return back("erro","landing_pdf");
+  const addLandings=manageLandings?selectedLandingIds.filter(value=>!originalLandingIds.includes(value)):[];
+  const removeLandings=manageLandings?originalLandingIds.filter(value=>!selectedLandingIds.includes(value)):[];
+  if(manageLandings){
+    if(currentLandings.length!==originalLandingIds.length || currentLandings.some(row=>!originalLandingIds.includes(row.id)) ||
+       currentLandings.some(row=>removeLandings.includes(row.id)&&row.status==="published"))return back("erro","landing_conflito");
+    if(addLandings.length){
+      const {data,error}=await db.from("marketing_landings").select("id,material_id").in("id",addLandings);
+      if(error||data?.length!==addLandings.length||(data??[]).some(row=>row.material_id!==null))return back("erro","landing_conflito");
+    }
+  }
 
   // Produto principal legado é opcional. Arquivos sem curso vivem na Biblioteca.
   // Se o produto antigo foi desvinculado, remover também esta referência antiga.
@@ -212,6 +234,17 @@ export async function POST(request: NextRequest) {
     if (error) console.error("Commerce V2 cleanup:", error.message);
   }
 
+  // Reutiliza o mesmo material_id do editor de landing, sem alterar status, e-mail ou arquivo legado.
+  for(const landingId of addLandings){
+    const {data,error}=await db.from("marketing_landings").update({material_id:materialId})
+      .eq("id",landingId).is("material_id",null).select("id").maybeSingle();
+    if(error||!data)return back("erro","landing_parcial");
+  }
+  for(const landingId of removeLandings){
+    const {data,error}=await db.from("marketing_landings").update({material_id:null})
+      .eq("id",landingId).eq("material_id",materialId).neq("status","published").select("id").maybeSingle();
+    if(error||!data)return back("erro","landing_parcial");
+  }
   const params = new URLSearchParams({ salvo: "1", ...(productId?{produto:productId}:{}) });
   return new NextResponse(null, { status: 303, headers: { Location: base + "?" + params.toString(), "Cache-Control": "no-store" } });
 }

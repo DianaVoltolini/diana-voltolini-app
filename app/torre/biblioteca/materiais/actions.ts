@@ -18,6 +18,8 @@ export async function archiveCommerceV2Material(form: FormData) {
   const id = read(form, "id", 36);
   if (!idPattern.test(id) || form.get("confirm") !== "yes") navigate("validacao");
   const db = getSupabaseAdmin();
+  const linked = await db.from("marketing_landings").select("id").eq("material_id",id).eq("status","published").limit(1);
+  if(linked.error || linked.data?.length) navigate("landing_arquivo");
   const { data, error } = await db.from("commerce_v2_materials")
     .update({ is_archived: true, updated_at: new Date().toISOString(), updated_by: userId })
     .eq("id", id).eq("is_archived", false).select("product_id").maybeSingle();

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import styles from "../materials.module.css";
+import MaterialTypeLanding, {type LandingOption} from "./MaterialTypeLanding";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Novo conteúdo | Biblioteca de Materiais" };
@@ -19,7 +20,7 @@ export default async function MaterialEditor({ searchParams }: { searchParams: P
   await requireAdmin();
   const query = await searchParams;
   const db = getSupabaseAdmin();
-  const [productsResult, materialResult, typesResult, subjectsResult] = await Promise.all([
+  const [productsResult, materialResult, typesResult, subjectsResult, landingResult] = await Promise.all([
     db.from("commerce_v2_products").select("id,code,name").neq("product_type","service").order("name").limit(500),
     query.editar
       ? db.from("commerce_v2_materials")
@@ -28,6 +29,7 @@ export default async function MaterialEditor({ searchParams }: { searchParams: P
       : Promise.resolve({ data: null, error: null }),
     db.from("commerce_v2_material_types").select("code,name,is_active").order("name").limit(500),
     db.from("commerce_v2_material_subjects").select("code,name,is_active").order("name").limit(500),
+    db.from("marketing_landings").select("id,title,slug,status,material_id,file_path").order("title").limit(500),
   ]);
   const products = (productsResult.data ?? []) as Product[];
   const typeOptions=(typesResult.data??[]).filter(t=>t.is_active||t.code===materialResult.data?.category);
@@ -64,11 +66,7 @@ export default async function MaterialEditor({ searchParams }: { searchParams: P
             <input type="text" name="title" maxLength={180} minLength={2} required
               defaultValue={material?.title ?? ""} placeholder="Ex.: Guia Prático do Simples Nacional" />
           </label>
-          <label>Tipo do material
-            <select name="category" defaultValue={material?.category ?? "support"} required>
-              {typeOptions.map(t=><option value={t.code} key={t.code}>{t.name}{t.is_active?"":" (inativo)"}</option>)}
-            </select>
-          </label>
+          <MaterialTypeLanding types={typeOptions} initialCategory={material?.category??"support"} landings={(landingResult.data??[]) as LandingOption[]} materialId={material?.id??""} unavailable={Boolean(landingResult.error)||(landingResult.data?.length??0)>=500}/>
           <label>Classificação
             <select name="subject_code" defaultValue={material?.subject_code ?? "geral"} required>
               {subjectOptions.map(t=><option value={t.code} key={t.code}>{t.name}{t.is_active?"":" (inativa)"}</option>)}

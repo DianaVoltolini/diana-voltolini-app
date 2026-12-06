@@ -20,13 +20,14 @@ const dateFormatter = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_
 const previewable = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp", "text/plain"]);
 function size(bytes: number | null) { return bytes === null ? "" : (bytes / 1048576).toFixed(2).replace(".", ",") + " MB"; }
 export default function MaterialsTable({
-  materials, products, types, subjects, initialProduct = "",
+  materials, products, types, subjects, landings, landingsError, initialProduct = "",
 }: {
-  materials: MaterialRow[]; products: ProductOption[]; types: MaterialTypeOption[]; subjects: SubjectOption[]; initialProduct?: string;
+  materials: MaterialRow[]; products: ProductOption[]; types: MaterialTypeOption[]; subjects: SubjectOption[]; initialProduct?: string; landings:{id:string;title:string;slug:string;material_id:string|null}[]; landingsError:boolean;
 }) {
   const [query, setQuery] = useState("");
   const [product, setProduct] = useState(initialProduct);
   const [category, setCategory] = useState("todos");
+  const [landing,setLanding]=useState("");
   const [subject, setSubject] = useState("todos");
   const [status, setStatus] = useState("ativos");
   const materialCategories=useMemo(()=>Object.fromEntries(types.map(t=>[t.code,t.name])),[types]);
@@ -36,6 +37,7 @@ export default function MaterialsTable({
     const search = normalize(query.trim());
     return materials.filter(item => {
       if (product && !item.eligible_product_ids.includes(product)) return false;
+      if (category==="material_gratuito" && landing && !landings.some(l=>l.id===landing&&l.material_id===item.id)) return false;
       if (category !== "todos" && item.category !== category) return false;
       if (subject !== "todos" && item.subject_code !== subject) return false;
       if (status === "ativos" && item.is_archived) return false;
@@ -47,8 +49,8 @@ export default function MaterialsTable({
         ...relatedProducts.flatMap(p => [p?.name ?? "",p?.code ?? ""]),
       ].join(" ")).includes(search);
     });
-  }, [materials, productMap, query, product, category, subject, status, subjectsMap]);
-  const clear = () => { setQuery(""); setProduct(""); setCategory("todos"); setSubject("todos"); setStatus("ativos"); };
+  }, [materials, productMap, query, product, category, subject, status, subjectsMap, landing, landings]);
+  const clear = () => { setQuery(""); setProduct(""); setCategory("todos"); setSubject("todos"); setLanding(""); setStatus("ativos"); };
   const filtering = Boolean(query.trim()) || Boolean(product) || category !== "todos" || subject !== "todos" || status !== "ativos";
   return <>
     <div className={styles.filterPanel}>
@@ -65,11 +67,18 @@ export default function MaterialsTable({
       </label>
       <label className={styles.filterField}>
         <span>Tipo</span>
-        <select value={category} onChange={e => setCategory(e.target.value)}>
+        <select value={category} onChange={e => {setCategory(e.target.value);setLanding("");}}>
           <option value="todos">Todos</option>
           {types.map(t=><option key={t.code} value={t.code}>{t.name}{t.is_active?"":" (inativo)"}</option>)}
         </select>
       </label>
+      {category==="material_gratuito"&&<label className={styles.filterField}>
+        <span>Landing Page</span>
+        <select value={landing} onChange={e=>setLanding(e.target.value)} disabled={landingsError}>
+          <option value="">Todas as landing pages</option>
+          {landings.map(l=><option key={l.id} value={l.id}>{l.title}</option>)}
+        </select>
+      </label>}
       <label className={styles.filterField}>
         <span>Categoria</span>
         <select value={subject} onChange={e => setSubject(e.target.value)}>
@@ -132,6 +141,10 @@ export default function MaterialsTable({
             <div><strong>Produtos relacionados</strong>
               {parents.length?<ul className={styles.productList}>{parents.map(p=><li key={p.id}><span>{p.name}</span><small>{p.code}</small></li>)}</ul>:<p className={styles.note}>Nenhum produto relacionado.</p>}
             </div>
+            {m.category==="material_gratuito"&&<div><strong>Landing Pages relacionadas</strong>
+              {landingsError?<p className={styles.note}>Vínculos indisponíveis.</p>:landings.some(l=>l.material_id===m.id)?
+                <ul className={styles.productList}>{landings.filter(l=>l.material_id===m.id).map(l=><li key={l.id}><Link href={"/torre/landings/editor?id="+encodeURIComponent(l.id)}>{l.title}</Link></li>)}</ul>:<p className={styles.note}>Nenhuma landing relacionada.</p>}
+            </div>}
             <p className={styles.availability}><strong>Disponível para aluno (cliente):</strong> {m.available_to_student&&!m.is_archived?"Sim":"Não — somente Torre"}</p>
           </div>
         </article>;
