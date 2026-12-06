@@ -115,7 +115,7 @@ export default async function FiscalClientService({params,searchParams}:Props){
   </section>}
 
   {reportError&&completed&&<p className={styles.error}>Não foi possível consultar a análise publicada.</p>}
-  {report&&<section className={styles.panel}><h2>Relatório técnico individualizado</h2><FiscalAnalysisReport title={report.title} body={report.body} protocol={item.protocol??id.slice(0,8)} publishedAt={report.published_at}/></section>}
+  {report&&<section className={styles.panel}><div className={styles.sectionHead}><h2>Relatório técnico individualizado</h2><a className={styles.primary} href={"/api/fiscal-analysis/reports/"+id}>Baixar relatório em PDF</a></div><FiscalAnalysisReport title={report.title} body={report.body} protocol={item.protocol??id.slice(0,8)} publishedAt={report.published_at}/></section>}
   <details className={styles.details}>
    <summary>O que foi contratado</summary>
    <div className={styles.detailsContent}>

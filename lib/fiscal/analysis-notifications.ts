@@ -2,7 +2,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 
-export type FiscalNotificationKind="admin_message"|"client_message"|"client_file"|"admin_file"|"status_awaiting_client"|"status_in_progress"|"status_completed";
+export type FiscalNotificationKind="admin_message"|"client_message"|"client_file"|"admin_file"|"status_awaiting_client"|"status_in_progress"|"status_completed"|"complementary_received";
 const ADMIN_URL="https://app.dianavoltolini.com.br/torre/analises-fiscais/";
 const CLIENT_URL="https://app.dianavoltolini.com.br/painel/analises-fiscais/";
 const validEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -16,7 +16,8 @@ const notificationContent:Record<FiscalNotificationKind,{title:string;message:st
  admin_file:{title:"Novo documento no seu atendimento",message:"Um novo documento foi disponibilizado para consulta na sua Área do Cliente.",to:"client"},
  status_awaiting_client:{title:"Informações necessárias para sua análise",message:"Seu atendimento aguarda informações complementares. Acesse a Área do Cliente para conferir os detalhes.",to:"client"},
  status_in_progress:{title:"Sua análise fiscal está em andamento",message:"Seu atendimento está em análise. Você pode acompanhar o andamento pela Área do Cliente.",to:"client"},
- status_completed:{title:"Sua análise fiscal foi concluída",message:"Seu atendimento foi concluído. Acesse a Área do Cliente para consultar os documentos disponibilizados.",to:"client"}
+ complementary_received:{title:"Recebemos suas informações complementares",message:"O formulário complementar foi recebido com sucesso. Agora sua análise fiscal será preparada com base nas informações enviadas. Acompanhe o andamento pela Área do Cliente.",to:"client"},
+ status_completed:{title:"Sua análise fiscal foi concluída",message:"Seu atendimento foi concluído. Acesse a Área do Cliente para consultar o relatório e baixar o PDF disponibilizado.",to:"client"}
 };
 
 /**
