@@ -8,6 +8,7 @@ import {submitFiscalAnalysisFeedback} from "../feedback-action";
 import {FiscalContractScope} from "../FiscalContractScope";
 import {submitFiscalComplementary} from "../complementary-action";
 import {FISCAL_UFS,FISCAL_REGIMES} from "@/lib/fiscal/analysis-complementary";
+import FiscalAnalysisReport from "@/components/fiscal-analysis-report";
 import styles from "./service.module.css";
 
 export const metadata:Metadata={title:"Análise Fiscal Individual | Diana Voltolini",robots:{index:false,follow:false}};
@@ -33,6 +34,7 @@ export default async function FiscalClientService({params,searchParams}:Props){
   db.from("fiscal_analysis_feedback").select("rating,comment,allow_publication,created_at").eq("request_id",id).eq("user_id",found.uid).maybeSingle()
  ]);
  const {data:initialInfo,error:initialInfoError}=await db.from("fiscal_analysis_complementary").select("city,uf,tax_regime,details").eq("request_id",id).eq("user_id",found.uid).maybeSingle();
+ const {data:report,error:reportError}=await db.from("fiscal_analysis_reports").select("title,body,published_at").eq("request_id",id).not("published_at","is",null).maybeSingle();
  const item=found.request;
  const contractedQuote=quotes?.find(q=>q.status==="accepted")??quotes?.[0]??null;
  const canReply=["paid","in_progress","awaiting_client"].includes(item.status);
@@ -43,7 +45,7 @@ export default async function FiscalClientService({params,searchParams}:Props){
  const extras=(files??[] as Attachment[]).filter(x=>!(x.uploaded_by_role==="admin"&&deliveryTypes.includes(x.media_type)));
  const delivered=deliveries.length>0;
  const current=completed?feedback?6:5:delivered?4:needsInfo?3:2;
- const explanation=completed?delivered?"Sua análise foi concluída e está disponível para consulta e download.":"Serviço concluído. Consulte os documentos compartilhados.":
+ const explanation=completed?(delivered||report)?"Sua análise foi concluída e está disponível para consulta e download.":"Serviço concluído. Consulte os documentos compartilhados.":
    initialPending?"Preencha as informações complementares para iniciarmos a análise.":needsInfo?"Precisamos de informações complementares para continuar a análise. Consulte a mensagem da equipe e envie sua resposta ou documentos abaixo.":
    delivered?"A análise foi disponibilizada. Você pode consultar o documento na seção de entrega.":
    "Sua análise está sendo preparada. Se precisarmos de informações adicionais, você verá a solicitação nesta página.";
@@ -101,19 +103,19 @@ export default async function FiscalClientService({params,searchParams}:Props){
    <p>Verifique a mensagem da equipe e utilize o formulário abaixo. O atendimento poderá continuar após o recebimento das informações.</p>
   </section>}
 
-  <section className={styles.panel}>
+  {delivered&&!fileError&&<section className={styles.panel}>
    <div className={styles.sectionHead}><h2>Entrega da análise</h2>
-    <span className={styles.soft}>{delivered?"Documento disponível":"Aguardando entrega"}</span>
+    <span className={styles.soft}>Documento disponível</span>
    </div>
-   {fileError?<p className={styles.muted}>Não foi possível consultar os documentos.</p>:
-    !delivered?<p className={styles.muted}>O relatório técnico será disponibilizado aqui quando a análise estiver pronta.</p>:
-    <ul className={styles.list}>{deliveries.map(file=><li className={styles.fileRow} key={file.id}>
+   <ul className={styles.list}>{deliveries.map(file=><li className={styles.fileRow} key={file.id}>
      <div><a href={"/api/fiscal-analysis/files/"+file.id}>{file.original_filename}</a>
       <span className={styles.meta}>{date(file.created_at)} · {Math.ceil(file.size_bytes/1024)} KB</span></div>
      <a className={styles.secondary} href={"/api/fiscal-analysis/files/"+file.id}>Abrir documento</a>
-    </li>)}</ul>}
-  </section>
+    </li>)}</ul>
+  </section>}
 
+  {reportError&&completed&&<p className={styles.error}>Não foi possível consultar a análise publicada.</p>}
+  {report&&<section className={styles.panel}><h2>Relatório técnico individualizado</h2><FiscalAnalysisReport title={report.title} body={report.body} protocol={item.protocol??id.slice(0,8)} publishedAt={report.published_at}/></section>}
   <details className={styles.details}>
    <summary>O que foi contratado</summary>
    <div className={styles.detailsContent}>
