@@ -52,3 +52,8 @@ test("Minhas Compras usa cartões compactos, título e protocolo separados",()=>
  assert.match(css,/\.grid\{display:grid;grid-template-columns:repeat\(2/);
  assert.match(css,/@media\(max-width:800px\)/);
 });
+
+test("entrega aparece apenas quando existe documento final disponível",()=>{
+ assert.match(customer,/\{delivered&&!fileError&&<section/);
+ assert.doesNotMatch(customer,/Aguardando entrega/);
+});
