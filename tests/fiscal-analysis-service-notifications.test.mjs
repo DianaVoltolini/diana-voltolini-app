@@ -6,6 +6,7 @@ const read=(p)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const mail=read("lib/fiscal/analysis-notifications.ts");
 const actions=read("app/torre/analises-fiscais/service-actions.ts");
 const admin=read("app/torre/analises-fiscais/[id]/page.tsx");
+const labels=read("lib/fiscal/analysis-torre-labels.ts");
 
 test("notificações distinguem cliente e administração e não copiam informações fiscais",()=>{
  for(const kind of ["admin_message","client_message","client_file","admin_file",
@@ -36,8 +37,9 @@ test("falha ou falta de SMTP não apaga o atendimento",()=>{
  assert.match(mail,/await log\("not_configured"\);return/);
  assert.match(mail,/await log\("failed"\)/);
  assert.match(mail,/finally\{transporter\.close\(\);\}/);
- assert.match(admin,/service_notification_failed/);
- assert.match(admin,/service_notification_not_configured/);
+ assert.match(admin,/fiscalEventLabel\(/);
+ assert.match(labels,/service_notification_failed/);
+ assert.match(labels,/service_notification_not_configured/);
 });
 
 test("links dos avisos vão para áreas autenticadas, mantendo branding existente",()=>{
