@@ -29,3 +29,19 @@ test("layout editorial e identidade da entrega",()=>{
  assert.match(web,/ANÁLISE FISCAL INDIVIDUAL</);
  assert.match(web,/assinatura-fiscal/);
 });
+
+test("checklist PDF usa quadrado vetorial sem duplicar marcador",()=>{
+ const pdf=read("lib/fiscal/analysis-report-pdf.ts");
+ assert.ok(pdf.includes('text.replace(/^\\s*\\[[ xX]\\]\\s*/,"")'));
+ assert.ok(pdf.includes("color:task?pale:cream"));
+ assert.ok(pdf.includes("borderColor:gold,borderWidth:1"));
+});
+test("revisão exige administração, pagamento, publicação e versão vigente",()=>{
+ const action=read("app/torre/analises-fiscais/report-actions.ts").split("export async function reviseFiscalReport")[1];
+ assert.match(action,/requireAdmin\(\)/);
+ assert.match(action,/status!=="completed"/);
+ assert.match(action,/!request\.paid_at/);
+ assert.match(action,/eq\("updated_at",version\)/);
+ assert.match(action,/not\("published_at","is",null\)/);
+ assert.match(read("app/torre/analises-fiscais/[id]/page.tsx"),/Editar entrega publicada/);
+});
