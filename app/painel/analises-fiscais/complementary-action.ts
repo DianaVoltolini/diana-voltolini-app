@@ -23,7 +23,7 @@ export async function submitFiscalComplementary(form:FormData){
   if(error.code==="23505")redirect(path+"?complemento=1");
   redirect(path+"?erro=complemento_salvar");
  }
- await notifyFiscalAnalysisService(id,"client_message").catch(error=>console.error("[fiscal-complementary] Notification unavailable",error));
+ await Promise.all([notifyFiscalAnalysisService(id,"client_message"),notifyFiscalAnalysisService(id,"complementary_received")].map(p=>p.catch(error=>console.error("[fiscal-complementary] Notification unavailable",error))));
  revalidatePath(path);
  revalidatePath("/torre/analises-fiscais/"+id);
  revalidatePath("/torre/analises-fiscais");
