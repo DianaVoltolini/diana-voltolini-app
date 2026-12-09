@@ -399,10 +399,17 @@ export async function setCommerceCheckout(form: FormData) {
     if(offer.currency!=="BRL"||!Number.isSafeInteger(offer.regular_price_cents)||offer.regular_price_cents<=0||(offer.promotional_price_cents!=null&&(!Number.isSafeInteger(offer.promotional_price_cents)||offer.promotional_price_cents<=0||offer.promotional_price_cents>=offer.regular_price_cents||!validDay(offer.promo_starts_on??"")||!validDay(offer.promo_ends_on??"")||offer.promo_starts_on>offer.promo_ends_on))) destination("checkout_requisitos",id);
     if(product.product_type==="ebook"){
       const {data:materials,error:materialError}=await db.from("commerce_v2_product_materials").select("material_id,release_mode").eq("product_id",id);
-      if(materialError||!product.student_delivery_active||!materials?.length||materials.some(m=>m.release_mode!=="after_payment")) destination("checkout_requisitos",id);
+      if(materialError||!materials?.length||materials.some(m=>m.release_mode!=="after_payment")) destination("checkout_requisitos",id);
       const ids=[...new Set(materials.map(m=>m.material_id))];
       const {data:available,error:availableError}=await db.from("commerce_v2_materials").select("id").in("id",ids).eq("is_archived",false).eq("available_to_student",true);
       if(availableError||available?.length!==ids.length) destination("checkout_requisitos",id);
+      // Configure delivery before allowing new charges. Existing access is not revoked.
+      if(!product.student_delivery_active){
+        const {data:delivery,error:deliveryError}=await db.from("commerce_v2_products")
+          .update({student_delivery_active:true}).eq("id",id).eq("code",product.code)
+          .eq("sales_product_id",sale.id).eq("product_type","ebook").select("id").maybeSingle();
+        if(deliveryError||!delivery) destination("checkout_salvar",id);
+      }
     }
   }
   const {data:updated,error:updateError}=await db.from("products").update(operation==="on"?{active:true,checkout_enabled:true}:{checkout_enabled:false}).eq("id",sale.id).eq("code",product.code).eq("checkout_enabled",sale.checkout_enabled).select("id").maybeSingle();
