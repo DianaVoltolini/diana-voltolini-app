@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { saveCommerceV2Product, prepareCommerceSale } from "../actions";
+import { saveCommerceV2Product, prepareCommerceSale, saveCommerceBlingId } from "../actions";
 import css from "../../commercial.module.css";
 import PricingModeFields from "./PricingModeFields";
 import MoneyInput from "./MoneyInput";
@@ -31,9 +31,11 @@ const messages: Record<string,string> = {
   comercial_preco: "Cadastre um preço normal válido antes de preparar a venda.",
   comercial_conflito: "Existe um cadastro de venda com este código. Nenhum cadastro existente foi alterado.",
   comercial_salvar: "Não foi possível concluir a preparação comercial. Confira o cadastro e tente novamente.",
+  bling_id: "Informe um ID Bling numérico positivo válido.",
+  bling_salvar: "Não foi possível atualizar o vínculo Bling. Confira o cadastro comercial.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
-export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string}>}){
+export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string}>}){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
@@ -121,14 +123,20 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     {q.novo === "1" && <p className={css.message} role="status">Produto salvo.</p>}
     {product && <section className={css.section}>
       <h2>Preparação comercial</h2>
+      {q.bling==="1" && <p role="status" className={css.message}>ID Bling salvo.</p>}
       {q.comercial==="1" && <p role="status" className={css.message}>Cadastro comercial vinculado. Nenhuma venda foi ativada.</p>}
       {sale?.error ? <p className={css.error}>Não foi possível consultar a integração comercial.</p> : sale?.data ? <>
         <p>Cadastro comercial: {sale.data.code}</p>
-        <p>Vínculo Bling: {sale.data.bling_product_id ? "Configurado" : "Pendente"}</p>
+        <form action={saveCommerceBlingId} className={css.form}>
+          <input type="hidden" name="id" value={product.id}/>
+          <label>ID do produto no Bling<input name="bling_product_id" inputMode="numeric" pattern="[1-9][0-9]{0,15}" maxLength={16} required defaultValue={sale.data.bling_product_id??""}/></label>
+          <div className={css.actions}><button type="submit">Salvar ID Bling</button></div>
+        </form>
         <p>Checkout: {sale.data.active && sale.data.checkout_enabled && sale.data.bling_product_id ? "Habilitado" : "Ainda não liberado"}</p>
         <p className={css.note}>O preço vigente vem da oferta deste produto. A preparação não ativa vendas, cobranças ou entregas.</p>
       </> : product.pricing_mode==="catalog" ? <form action={prepareCommerceSale} className={css.form}>
         <input type="hidden" name="id" value={product.id}/>
+        <label>ID do produto no Bling<input name="bling_product_id" inputMode="numeric" pattern="[1-9][0-9]{0,15}" maxLength={16} required/></label>
         <p className={css.note}>Cria o cadastro de venda vinculado ao checkout existente, sem habilitar pagamentos. Salve primeiro os preços e materiais.</p>
         <div className={css.actions}><button type="submit">Preparar cadastro de venda</button></div>
       </form> : <p className={css.note}>Serviço por proposta individual. O fluxo de proposta deve estar integrado antes da liberação comercial.</p>}
