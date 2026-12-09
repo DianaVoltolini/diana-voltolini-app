@@ -47,3 +47,15 @@ export function ebookAccessDateLabel(until: Date): string {
     timeZone: "America/Sao_Paulo", dateStyle: "short",
   }).format(until);
 }
+
+// Prazo congelado no pedido. NULL conserva a regra histórica; zero é ilimitado.
+export type PurchasedAccessOrder = PaidEbookOrder & {access_days?:number|null};
+export function purchasedAccess(order:PurchasedAccessOrder,now=new Date()):{active:boolean;until:Date|null}{
+  const paid=order.paid_at?new Date(order.paid_at):null;
+  if(!paid||!Number.isFinite(paid.getTime())||paid>now)return {active:false,until:null};
+  const days=order.access_days??EBOOK_ACCESS_DAYS;
+  if(!Number.isInteger(days)||days<0||days>36500)return {active:false,until:null};
+  if(days===0)return {active:true,until:null};
+  const until=new Date(addCivilDays(saoPauloCivilDate(paid),days)+"T12:00:00.000Z");
+  return {active:ebookAccessActive(until,now),until};
+}
