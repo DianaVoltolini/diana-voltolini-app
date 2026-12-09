@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 type Book={id:string;code:string;name:string};
-type BookOrder={id:string;product_id:string;paid_at:string;created_at:string};
+type BookOrder={id:string;product_id:string;paid_at:string;created_at:string;access_days?:number|null};
 
 export default async function EbooksPage({searchParams}:{searchParams:Promise<{consulta?:string}>}) {
   const {consulta}=await searchParams;
@@ -88,7 +88,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
 
   const {data:orders,error:ordersError}=productIds.length
     ? await db.from("orders")
-      .select("id,product_id,paid_at,created_at").eq("user_id",userId)
+      .select("id,product_id,paid_at,created_at,access_days").eq("user_id",userId)
       .in("product_id",productIds).eq("status","paid")
       .not("paid_at","is",null).order("paid_at",{ascending:false}).limit(200)
     : {data:[] as BookOrder[],error:null};
