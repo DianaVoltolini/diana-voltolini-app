@@ -28,7 +28,8 @@ test("e-books: cards por compra independente, sem conteúdo do encontro",()=>{
  assert.doesNotMatch(ebook,/Inscrição confirmada|Consultar encontro/);
  assert.match(access,/hasDirectEbookOrder/);
  assert.match(access,/directEbookExpiresAt/);
- assert.match(sidebar,/p\.code\.startsWith\("EBOOK-"\)/);
+ assert.match(sidebar,/p\.product_type==="ebook"&&ownedProductIds\.has\(p\.sales_product_id\)/);
+ assert.match(read("app/painel/page.tsx"),/\.eq\("product_type","ebook"\)/);
 });
 test("encontro: card independente com materiais e download direto",()=>{
  assert.match(meeting,/purchases\.map\(order/);
@@ -37,7 +38,7 @@ test("encontro: card independente com materiais e download direto",()=>{
  assert.doesNotMatch(meeting,/href="\/painel\/ebooks"/);
  assert.match(meeting,/termsAcknowledged/);
  assert.match(meeting,/reminderOptIn/);
- assert.match(sidebar,/p\.code\.startsWith\("ENC-"\)/);
+ assert.match(sidebar,/p\.product_type==="online_event"&&ownedProductIds\.has\(p\.sales_product_id\)/);
 });
 test("ciência registrada por pedido pago; lembrete autorizado separadamente",()=>{
  assert.match(action,/\.eq\("user_id",userId\)\.eq\("status","paid"\)/);
