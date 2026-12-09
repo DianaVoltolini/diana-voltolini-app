@@ -76,15 +76,15 @@ export default async function PainelLayout({
   const [diagnosticsResult, ordersResult, ebookProductResult, subscriptionAccess, subscriptionHistory, fiscalAnalysisResult] = await Promise.all([
     admin.from("diagnostics").select("id").eq("user_id",userId).limit(1),
     admin.from("orders").select("id,product_id").eq("user_id",userId).eq("status","paid").limit(200),
-    admin.from("products").select("id,code").or("code.like.EBOOK-%,code.like.ENC-%"),
+    admin.from("commerce_v2_products").select("sales_product_id,product_type").in("product_type",["ebook","online_event"]).not("sales_product_id","is",null),
     getFiscalAccess(userId),
     admin.from("fiscal_subscriptions").select("id").eq("user_id",userId).limit(1),
     admin.from("fiscal_analysis_requests").select("id").eq("user_id",userId).not("paid_at","is",null).limit(1)
   ]);
   const hasDiagnostics = Boolean(diagnosticsResult.data?.length);
   const ownedProductIds=new Set((ordersResult.data??[]).map(o=>o.product_id));
-  const hasEncounter=Boolean(ebookProductResult.data?.some(p=>p.code.startsWith("ENC-")&&ownedProductIds.has(p.id)));
-  const hasEbook=Boolean(ebookProductResult.data?.some(p=>p.code.startsWith("EBOOK-")&&ownedProductIds.has(p.id)));
+  const hasEncounter=Boolean(ebookProductResult.data?.some(p=>p.product_type==="online_event"&&ownedProductIds.has(p.sales_product_id)));
+  const hasEbook=Boolean(ebookProductResult.data?.some(p=>p.product_type==="ebook"&&ownedProductIds.has(p.sales_product_id)));
   const hasSubscription = subscriptionAccess.allowed;
   const hasFiscalHistory = Boolean(subscriptionHistory.data?.length);
   const hasFiscalAnalysis = Boolean(fiscalAnalysisResult.data?.length);

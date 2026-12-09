@@ -26,8 +26,12 @@ type PurchaseCard = {
 
 async function getPurchasedEbookCards(userId: string): Promise<PurchaseCard[]> {
   const db = getSupabaseAdmin();
+  const {data:links,error:linksError}=await db.from("commerce_v2_products").select("sales_product_id").eq("product_type","ebook").not("sales_product_id","is",null);
+  if(linksError)throw linksError;
+  const ids=(links??[]).map(row=>row.sales_product_id);
+  if(!ids.length)return [];
   const { data: products, error: productsError } = await db.from("products")
-    .select("id,code,name,active").like("code", "EBOOK-%");
+    .select("id,code,name,active").in("id",ids);
   if (productsError) throw productsError;
   if (!products?.length) return [];
 
