@@ -380,3 +380,34 @@ export async function prepareCommerceSale(form: FormData) {
   revalidatePath(route);
   redirect(route+"/novo?editar="+id+"&comercial=1");
 }
+
+/** Controle explícito de novas cobranças; não revoga entregas existentes. */
+export async function setCommerceCheckout(form: FormData) {
+  await requireAdmin();
+  const id=read(form,"id",36), operation=read(form,"operation",3);
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)||!["on","off"].includes(operation)) destination("checkout_requisitos");
+  const db=getSupabaseAdmin();
+  const {data:product,error}=await db.from("commerce_v2_products").select("code,product_type,pricing_mode,sales_product_id,student_delivery_active").eq("id",id).maybeSingle();
+  if(error||!product?.sales_product_id||product.pricing_mode!=="catalog") destination("checkout_requisitos",id);
+  const {data:sale,error:saleError}=await db.from("products").select("id,code,active,checkout_enabled,bling_product_id,currency").eq("id",product.sales_product_id).eq("code",product.code).maybeSingle();
+  if(saleError||!sale) destination("checkout_requisitos",id);
+  if(operation==="on"){
+    if(form.get("confirmed")!=="yes"||sale.currency!=="BRL"||!Number.isSafeInteger(sale.bling_product_id)||sale.bling_product_id<=0) destination("checkout_requisitos",id);
+    const {data:offers,error:offerError}=await db.from("commerce_v2_offers").select("regular_price_cents,currency,promotional_price_cents,promo_starts_on,promo_ends_on").eq("product_id",id).limit(2);
+    if(offerError||offers?.length!==1) destination("checkout_requisitos",id);
+    const offer=offers[0];
+    if(offer.currency!=="BRL"||!Number.isSafeInteger(offer.regular_price_cents)||offer.regular_price_cents<=0||(offer.promotional_price_cents!=null&&(!Number.isSafeInteger(offer.promotional_price_cents)||offer.promotional_price_cents<=0||offer.promotional_price_cents>=offer.regular_price_cents||!validDay(offer.promo_starts_on??"")||!validDay(offer.promo_ends_on??"")||offer.promo_starts_on>offer.promo_ends_on))) destination("checkout_requisitos",id);
+    if(product.product_type==="ebook"){
+      const {data:materials,error:materialError}=await db.from("commerce_v2_product_materials").select("material_id,release_mode").eq("product_id",id);
+      if(materialError||!product.student_delivery_active||!materials?.length||materials.some(m=>m.release_mode!=="after_payment")) destination("checkout_requisitos",id);
+      const ids=[...new Set(materials.map(m=>m.material_id))];
+      const {data:available,error:availableError}=await db.from("commerce_v2_materials").select("id").in("id",ids).eq("is_archived",false).eq("available_to_student",true);
+      if(availableError||available?.length!==ids.length) destination("checkout_requisitos",id);
+    }
+  }
+  const {data:updated,error:updateError}=await db.from("products").update(operation==="on"?{active:true,checkout_enabled:true}:{checkout_enabled:false}).eq("id",sale.id).eq("code",product.code).eq("checkout_enabled",sale.checkout_enabled).select("id").maybeSingle();
+  if(updateError||!updated) destination("checkout_salvar",id);
+  revalidatePath(route);
+  revalidatePath(route+"/novo");
+  redirect(route+"/novo?editar="+id+"&checkout="+operation);
+}
