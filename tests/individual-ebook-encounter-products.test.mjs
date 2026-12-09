@@ -14,7 +14,16 @@ const materialsSql=read("supabase/migrations/20261112_encounter_materials.sql");
 const materialsApi=read("app/api/encounters/materials/[id]/download/route.ts");
 
 test("e-books: cards por compra independente, sem conteúdo do encontro",()=>{
- assert.match(ebook,/\.like\("code","EBOOK-%"\)/);
+ assert.match(ebook,/\.from\("commerce_v2_products"\)/);
+ assert.match(ebook,/\.eq\("product_type","ebook"\)/);
+ assert.match(ebook,/\.eq\("sales_product_id",order\?\.product_id/);
+ assert.match(ebook,/order\.product_id!==product\.sales_product_id/);
+ assert.match(ebook,/\.in\("id",ebookIds\)/);
+ assert.doesNotMatch(ebook,/\.like\("code","EBOOK-%"\)/);
+ const purchases=read("app/painel/minhas-compras/page.tsx");
+ assert.match(purchases,/\.eq\("product_type","ebook"\)/);
+ assert.match(purchases,/ebookIds\.includes\(p\.id\)/);
+ assert.doesNotMatch(purchases,/startsWith\("EBOOK-"\)/);
  assert.match(ebook,/ownedBooks\.map/);
  assert.doesNotMatch(ebook,/Inscrição confirmada|Consultar encontro/);
  assert.match(access,/hasDirectEbookOrder/);
