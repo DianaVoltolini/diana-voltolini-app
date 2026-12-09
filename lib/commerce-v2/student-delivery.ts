@@ -20,11 +20,19 @@ export function brasiliaCivilDay(date=new Date()):string{
   return `${value.year}-${value.month}-${value.day}`;
 }
 
+export function materialAccessUntil(productType:string,order:PaidOrderForMaterials):Date|null{
+  switch(productType){
+    case "ebook": return ebookAccessUntil([order]);
+    case "online_event": return ebookAccessUntil([order]);
+    default: return ebookAccessUntil([order]); // Compatibilidade: não ampliar direitos existentes.
+  }
+}
+
 export async function getStudentMaterialsForOrder(order:PaidOrderForMaterials):Promise<StudentMaterial[]>{
   if(!order.paid_at) return [];
   const db=getSupabaseAdmin();
   const {data:product,error:productError}=await db.from("commerce_v2_products")
-    .select("id").eq("sales_product_id",order.product_id)
+    .select("id,product_type").eq("sales_product_id",order.product_id)
     .eq("student_delivery_active",true).maybeSingle();
   if(productError)throw productError;
   if(!product)return [];
@@ -46,7 +54,10 @@ export async function getStudentMaterialsForOrder(order:PaidOrderForMaterials):P
   const permitted=new Set((allowed??[]).map(item=>item.material_id));
   const today=brasiliaCivilDay();
   const paidDay=brasiliaCivilDay(new Date(order.paid_at));
-  const expiresAt=ebookAccessUntil([order]);
+  // E-books e encontros existentes têm acesso de 90 dias. Para outros tipos,
+  // conserva-se o limite histórico até que exista uma política comercial homologada.
+  // Não ampliar acesso automaticamente por ausência de configuração.
+  const expiresAt=materialAccessUntil(product.product_type,order);
   const active=ebookAccessActive(expiresAt);
   return (links??[]).flatMap(link=>{
     const file=fileMap.get(link.material_id);

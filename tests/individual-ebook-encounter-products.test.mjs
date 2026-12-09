@@ -83,3 +83,13 @@ test("lembrete autorizado somente para confirmação paga, com chave única e da
  assert.match(reminderWorkflow,/secrets.MARKETING_CRON_SECRET/);
  assert.match(reminderRoute,/timingSafeEqual/);
 });
+
+ test("validade de materiais usa tipo comercial e conserva limite contratado",()=>{
+ const delivery=read("lib/commerce-v2/student-delivery.ts");
+ assert.match(delivery,/\.select\("id,product_type"\)/);
+ assert.match(delivery,/materialAccessUntil\(product\.product_type,order\)/);
+ assert.match(delivery,/case "ebook": return ebookAccessUntil/);
+ assert.match(delivery,/case "online_event": return ebookAccessUntil/);
+ assert.match(delivery,/default: return ebookAccessUntil/);
+ assert.match(delivery,/const eligible=active &&/);
+ });
