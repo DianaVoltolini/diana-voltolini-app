@@ -44,6 +44,9 @@ export async function saveCommerceV2Product(form: FormData) {
   const name = read(form, "name", 180);
   const productType = read(form, "product_type", 40);
   const pricingMode = read(form, "pricing_mode", 20);
+  const accessText=read(form,"access_days",5);
+  if(accessText && (!/^\d{1,5}$/.test(accessText)||Number(accessText)>36500)) destination("prazo_acesso",id);
+  const accessDays=code==="ASSINATURA-FISCAL-001"?30:accessText===""?null:Number(accessText);
   const description = read(form, "description", 8000);
   const deliveryDescription = read(form, "delivery_description", 4000);
   const salesPageUrl = read(form, "sales_page_url", 500);
@@ -148,6 +151,7 @@ export async function saveCommerceV2Product(form: FormData) {
   }
   const common = {
     name, product_type: productType, pricing_mode: pricingMode,
+    access_days:accessDays,
     description: optional(description),
     delivery_description: optional(deliveryDescription),
     sales_page_url: optional(salesPageUrl),
