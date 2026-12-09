@@ -124,7 +124,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
       {!pending.length&&<ProductOffer eyebrow="GUIA PRÁTICO · REFORMA TRIBUTÁRIA"
         headline="Entenda IBS e CBS na prática"
         lead="Compras, vendas, créditos e notas fiscais explicadas de forma simples e objetiva, com exemplos e roteiro para organizar sua preparação."
-        price="R$ 29,90 · pagamento único"
+        price="Consulte o preço atualizado no checkout · pagamento único"
         checkout="https://dianavoltolini.com.br/checkout/ibs-cbs-na-pratica"
         cta="Quero garantir meu e-book"
         features={["E-book digital com 21 páginas","Compras, vendas e créditos","NF-e, CST e cClassTrib","Split payment e transição","Checklist e glossário para consulta","Exemplos práticos para rotinas fiscais"]}/> }
