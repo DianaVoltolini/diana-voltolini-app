@@ -3,10 +3,10 @@
 // Nunca concede acesso apenas porque o material está na Biblioteca.
 import "server-only";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
-import {ebookAccessActive,ebookAccessUntil} from "@/lib/ebooks/access";
+import {purchasedAccess} from "@/lib/ebooks/access";
 
 export type PaidOrderForMaterials={
-  id:string;product_id:string;paid_at:string|null;created_at:string;
+  id:string;product_id:string;paid_at:string|null;created_at:string;access_days?:number|null;
 };
 export type StudentMaterial={
   id:string;title:string;category:string;
@@ -20,13 +20,6 @@ export function brasiliaCivilDay(date=new Date()):string{
   return `${value.year}-${value.month}-${value.day}`;
 }
 
-export function materialAccessUntil(productType:string,order:PaidOrderForMaterials):Date|null{
-  switch(productType){
-    case "ebook": return ebookAccessUntil([order]);
-    case "online_event": return ebookAccessUntil([order]);
-    default: return ebookAccessUntil([order]); // Compatibilidade: não ampliar direitos existentes.
-  }
-}
 
 export async function getStudentMaterialsForOrder(order:PaidOrderForMaterials):Promise<StudentMaterial[]>{
   if(!order.paid_at) return [];
@@ -54,11 +47,7 @@ export async function getStudentMaterialsForOrder(order:PaidOrderForMaterials):P
   const permitted=new Set((allowed??[]).map(item=>item.material_id));
   const today=brasiliaCivilDay();
   const paidDay=brasiliaCivilDay(new Date(order.paid_at));
-  // E-books e encontros existentes têm acesso de 90 dias. Para outros tipos,
-  // conserva-se o limite histórico até que exista uma política comercial homologada.
-  // Não ampliar acesso automaticamente por ausência de configuração.
-  const expiresAt=materialAccessUntil(product.product_type,order);
-  const active=ebookAccessActive(expiresAt);
+  const {active,until:expiresAt}=purchasedAccess(order);
   return (links??[]).flatMap(link=>{
     const file=fileMap.get(link.material_id);
     if(!file||!permitted.has(link.material_id))return [];

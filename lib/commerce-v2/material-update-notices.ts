@@ -4,7 +4,7 @@ import "server-only";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {getStudentMaterialsForOrder} from "@/lib/commerce-v2/student-delivery";
 
-type PaidOrder={id:string;product_id:string;paid_at:string|null;created_at:string};
+type PaidOrder={id:string;product_id:string;paid_at:string|null;created_at:string;access_days?:number|null};
 export type V2MaterialNotice={
   product_id:string; name:string; href:string;
   latestUpdate:string; count:number;
@@ -19,7 +19,7 @@ function destination(code:string){
 export async function getV2MaterialNoticesForUser(userId:string):Promise<V2MaterialNotice[]>{
   const db=getSupabaseAdmin();
   const {data:orders,error:ordersError}=await db.from("orders")
-    .select("id,product_id,paid_at,created_at")
+    .select("id,product_id,paid_at,created_at,access_days")
     .eq("user_id",userId).eq("status","paid").not("paid_at","is",null)
     .order("paid_at",{ascending:false}).limit(200);
   if(ordersError)throw ordersError;
@@ -36,7 +36,7 @@ export async function getV2MaterialNoticesForUser(userId:string):Promise<V2Mater
   const grouped=new Map<string,V2MaterialNotice & {materialIds:Set<string>}>();
   for(const order of orders as PaidOrder[]){
     // A regra de download é a autoridade: só permite avisos de materiais
-    // realmente liberados, com a compra paga e dentro do prazo de 90 dias.
+    // realmente liberados, com a compra paga e dentro do prazo contratado.
     const released=(await getStudentMaterialsForOrder(order)).filter(m=>m.isReleased);
     if(!released.length)continue;
     const product=productById.get(order.product_id);

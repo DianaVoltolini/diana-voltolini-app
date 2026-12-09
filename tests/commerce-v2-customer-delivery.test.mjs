@@ -25,7 +25,7 @@ test("regra de liberação exige produto ativado, material elegível e prazo",()
   assert.match(helper,/\.eq\("is_archived",false\)/);
   assert.match(helper,/commerce_v2_material_product_eligibility/);
   assert.match(helper,/brasiliaCivilDay/);
-  assert.match(helper,/ebookAccessActive\(expiresAt\)/);
+  assert.match(helper,/purchasedAccess\(order\)/);
   assert.match(helper,/today>=date/);
 });
 test("download verifica identidade, pagamento, produto e data antes do link temporário",()=>{

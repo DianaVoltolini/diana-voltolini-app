@@ -29,3 +29,15 @@ test("sem pagamento confirmado, sem acesso",()=>{
  assert.equal(ebookAccessUntil([{paid_at:null,created_at:"2026-11-12T12:00:00Z"}]),null);
  assert.equal(ebookAccessActive(null),false);
 });
+
+test("prazo contratado: 30 dias, ilimitado, legado e pagamento obrigatório",()=>{
+ const {purchasedAccess}=exports;
+ const order=paid("2026-11-12T12:00:00Z")[0];
+ assert.equal(purchasedAccess({...order,access_days:30},new Date("2026-12-13T02:59:59Z")).active,true);
+ assert.equal(purchasedAccess({...order,access_days:30},new Date("2026-12-13T03:00:00Z")).active,false);
+ assert.equal(purchasedAccess({...order,access_days:0},new Date("2028-01-01")).active,true);
+ assert.equal(purchasedAccess({...order,access_days:0},new Date("2028-01-01")).until,null);
+ assert.equal(ebookAccessDateLabel(purchasedAccess({...order,access_days:null},new Date("2026-12-01")).until),"10/02/2027");
+ assert.equal(purchasedAccess({...order,paid_at:null,access_days:0}).active,false);
+ assert.equal(purchasedAccess({...order,access_days:-1}).active,false);
+});

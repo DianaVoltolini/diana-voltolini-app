@@ -15,7 +15,7 @@ export const metadata:Metadata={title:"Meus Encontros Online | Diana Voltolini",
 export const dynamic="force-dynamic";
 type Props={searchParams:Promise<{salvo?:string;erro?:string}>};
 type Product={id:string;code:string;name:string;checkout_description:string|null};
-type PaidOrder={id:string;product_id:string;customer_name:string;paid_at:string;created_at:string};
+type PaidOrder={id:string;product_id:string;customer_name:string;paid_at:string;created_at:string;access_days?:number|null};
 
 const knownEncounterCode="ENC-RT-2027-001";
 const materials=[
@@ -38,7 +38,7 @@ export default async function EncounterPage({searchParams}:Props){
   const ids=catalog.map(p=>p.id);
   const {data:orders,error:ordersError}=ids.length
     ? await db.from("orders")
-        .select("id,product_id,customer_name,paid_at,created_at")
+        .select("id,product_id,customer_name,paid_at,created_at,access_days")
         .eq("user_id",uid).in("product_id",ids)
         .eq("status","paid").not("paid_at","is",null)
         .order("paid_at",{ascending:false}).limit(100)

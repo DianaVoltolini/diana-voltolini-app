@@ -19,7 +19,7 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
   try{
     const db=getSupabaseAdmin();
     const {data:order,error:orderError}=await db.from("orders")
-      .select("id,product_id,paid_at,created_at").eq("id",orderId)
+      .select("id,product_id,paid_at,created_at,access_days").eq("id",orderId)
       .eq("user_id",identity.user.id).eq("status","paid")
       .not("paid_at","is",null).maybeSingle();
     if(orderError)throw orderError;
