@@ -46,9 +46,9 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
     const db=getSupabaseAdmin();
     const {data:order,error:orderError}=await db.from("orders")
       .select("id,customer_email,user_id,status,product_id").eq("id",orderId).maybeSingle();
-    const {data:product,error:productError}=await db.from("products")
-      .select("id").eq("id",order?.product_id??"00000000-0000-0000-0000-000000000000").like("code","EBOOK-%").maybeSingle();
-    if(orderError||productError||!order||!product||order.product_id!==product.id
+    const {data:product,error:productError}=await db.from("commerce_v2_products")
+      .select("sales_product_id").eq("sales_product_id",order?.product_id??"00000000-0000-0000-0000-000000000000").eq("product_type","ebook").maybeSingle();
+    if(orderError||productError||!order||!product||order.product_id!==product.sales_product_id
       ||order.customer_email?.trim().toLowerCase()!==identity.user.email.trim().toLowerCase()
       ||(order.user_id&&order.user_id!==identity.user.id))
       redirect("/painel/ebooks?consulta=erro");
@@ -70,8 +70,10 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
   }
 
   const db=getSupabaseAdmin();
-  const {data:products,error:productsError}=await db.from("products")
-    .select("id,code,name").like("code","EBOOK-%");
+  const {data:ebookLinks,error:linksError}=await db.from("commerce_v2_products").select("sales_product_id").eq("product_type","ebook").not("sales_product_id","is",null);
+  if(linksError) throw linksError;
+  const ebookIds=(ebookLinks??[]).map(row=>row.sales_product_id);
+  const {data:products,error:productsError}=ebookIds.length?await db.from("products").select("id,code,name").in("id",ebookIds):{data:[],error:null};
   if(productsError) throw new Error("Não foi possível consultar o catálogo de e-books.");
   const catalog=(products??[]) as Book[];
   const productIds=catalog.map(item=>item.id);

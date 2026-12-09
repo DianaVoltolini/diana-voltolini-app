@@ -11,10 +11,13 @@ export const dynamic="force-dynamic";
 type PurchaseItem={name:string;desc:string;status:string;href:string;cta?:string;reference?:string;category?:string};
 export default async function Purchases(){const client=await createClient();const {data}=await client.auth.getClaims();const userId=typeof data?.claims?.sub==="string"?data.claims.sub:null;if(!userId)redirect("/login");
  const db=getSupabaseAdmin();
- const [{data:diagnostics},{data:orders},{data:products},{data:subscription},access,{data:analyses,error:analysesError}]=await Promise.all([db.from("diagnostics").select("id,code,status").eq("user_id",userId).order("created_at",{ascending:false}).limit(1),db.from("orders").select("product_id,paid_at,created_at").eq("user_id",userId).eq("status","paid").order("paid_at",{ascending:false}).limit(200),db.from("products").select("id,code,name").or("code.like.EBOOK-%,code.eq.ENC-RT-2027-001"),db.from("fiscal_subscriptions").select("id,status").eq("user_id",userId).limit(1),getFiscalAccess(userId),db.from("fiscal_analysis_requests").select("id,protocol,status,paid_at").eq("user_id",userId).not("paid_at","is",null).order("paid_at",{ascending:false}).limit(100)]);
+ const {data:ebookLinks,error:linksError}=await db.from("commerce_v2_products").select("sales_product_id").eq("product_type","ebook").not("sales_product_id","is",null);
+ if(linksError)throw linksError;
+ const ebookIds=(ebookLinks??[]).map(row=>row.sales_product_id);
+ const [{data:diagnostics},{data:orders},{data:products},{data:subscription},access,{data:analyses,error:analysesError}]=await Promise.all([db.from("diagnostics").select("id,code,status").eq("user_id",userId).order("created_at",{ascending:false}).limit(1),db.from("orders").select("product_id,paid_at,created_at").eq("user_id",userId).eq("status","paid").order("paid_at",{ascending:false}).limit(200),db.from("products").select("id,code,name").or(ebookIds.length?"id.in.("+ebookIds.join(",")+"),code.eq.ENC-RT-2027-001":"code.eq.ENC-RT-2027-001"),db.from("fiscal_subscriptions").select("id,status").eq("user_id",userId).limit(1),getFiscalAccess(userId),db.from("fiscal_analysis_requests").select("id,protocol,status,paid_at").eq("user_id",userId).not("paid_at","is",null).order("paid_at",{ascending:false}).limit(100)]);
 
  const purchased=(id:string|undefined)=>Boolean(id&&orders?.some(o=>o.product_id===id&&o.paid_at));
- const ebookItems:PurchaseItem[]=(products??[]).filter(p=>p.code.startsWith("EBOOK-")&&purchased(p.id)).map(p=>{
+ const ebookItems:PurchaseItem[]=(products??[]).filter(p=>ebookIds.includes(p.id)&&purchased(p.id)).map(p=>{
   const until=ebookAccessUntil((orders??[]).filter(o=>o.product_id===p.id));
   const active=ebookAccessActive(until);
   return {name:p.name,desc:active&&until?"Acesse seu e-book até "+ebookAccessDateLabel(until)+".":"O período de acesso ao material foi encerrado.",status:active?"Disponível":"Acesso encerrado",href:"/painel/ebooks#"+(p.code==="EBOOK-IBSCBS-001"?"ibs-cbs-na-pratica":"ebook-"+p.id),cta:active?"Acessar e-book":"Consultar compra"};
