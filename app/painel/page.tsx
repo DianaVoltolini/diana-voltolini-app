@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { fiscalDate, getFiscalAccess, shiftFiscalDate } from "@/lib/fiscal/subscription-access";
-import { ebookAccessActive, ebookAccessDateLabel, ebookAccessUntil } from "@/lib/ebooks/access";
+import { purchasedAccess, ebookAccessDateLabel } from "@/lib/ebooks/access";
 import { EBOOK_PRODUCT_CODE, getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
 import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 import styles from "./dashboard.module.css";
@@ -36,20 +36,20 @@ async function getPurchasedEbookCards(userId: string): Promise<PurchaseCard[]> {
   if (!products?.length) return [];
 
   const { data: orders, error: ordersError } = await db.from("orders")
-    .select("id,product_id,paid_at,created_at").eq("user_id", userId)
+    .select("id,product_id,paid_at,created_at,access_days").eq("user_id", userId)
     .in("product_id", products.map(product => product.id)).eq("status", "paid")
     .not("paid_at", "is", null).order("paid_at", { ascending: false }).limit(200);
   if (ordersError) throw ordersError;
 
   const latestOrders = new Map<string, NonNullable<typeof orders>[number]>();
   for (const order of orders ?? []) {
-    if (!latestOrders.has(order.product_id)) latestOrders.set(order.product_id, order);
+    if (purchasedAccess(order).active && !latestOrders.has(order.product_id)) latestOrders.set(order.product_id, order);
   }
   const productsById = new Map(products.map(product => [product.id, product]));
   const cards = await Promise.all(Array.from(latestOrders.values(), async (order): Promise<PurchaseCard | null> => {
     const product = productsById.get(order.product_id)!;
-    const expiresAt = ebookAccessUntil([order]);
-    if (!expiresAt || !ebookAccessActive(expiresAt)) return null;
+    const {active,until:expiresAt}=purchasedAccess(order);
+    if (!active) return null;
     const isIbsCbs = product.code === EBOOK_PRODUCT_CODE;
     const materials = await getStudentMaterialsForOrder(order);
     const ebook = materials.find(material => material.category === "ebook" && material.isReleased);
@@ -62,7 +62,7 @@ async function getPurchasedEbookCards(userId: string): Promise<PurchaseCard[]> {
       title: isIbsCbs ? "IBS e CBS na Prática" : product.name,
       status: downloadHref ? "Disponível" : "Aguardando liberação",
       tone: downloadHref ? undefined : "neutral",
-      date: "Acesso até " + ebookAccessDateLabel(expiresAt),
+      date: expiresAt ? "Acesso até " + ebookAccessDateLabel(expiresAt) : "Acesso sem expiração",
       href: downloadHref ?? `/painel/ebooks#${isIbsCbs ? "ibs-cbs-na-pratica" : "ebook-" + product.id}`,
       action: downloadHref ? "Baixar e-book" : "Ver detalhes do e-book",
       download: Boolean(downloadHref),
