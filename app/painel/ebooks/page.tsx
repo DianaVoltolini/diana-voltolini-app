@@ -47,7 +47,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
     const {data:order,error:orderError}=await db.from("orders")
       .select("id,customer_email,user_id,status,product_id").eq("id",orderId).maybeSingle();
     const {data:product,error:productError}=await db.from("products")
-      .select("id").eq("code",EBOOK_PRODUCT_CODE).maybeSingle();
+      .select("id").eq("id",order?.product_id??"00000000-0000-0000-0000-000000000000").like("code","EBOOK-%").maybeSingle();
     if(orderError||productError||!order||!product||order.product_id!==product.id
       ||order.customer_email?.trim().toLowerCase()!==identity.user.email.trim().toLowerCase()
       ||(order.user_id&&order.user_id!==identity.user.id))
@@ -77,12 +77,12 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
   const productIds=catalog.map(item=>item.id);
 
   const {data:pendingRows,error:pendingError}=productIds.length
-    ?await db.from("orders").select("id,product_id,amount_cents,created_at")
+    ?await db.from("orders").select("id,product_id,amount_cents,created_at,user_id")
       .in("product_id",productIds).ilike("customer_email",verifiedEmail)
       .eq("status","pending").order("created_at",{ascending:false}).limit(10)
     :{data:[],error:null};
   if(pendingError)throw new Error("Não foi possível verificar seus pedidos.");
-  const pending=pendingRows??[];
+  const pending=(pendingRows??[]).filter(order=>!order.user_id||order.user_id===userId);
 
   const {data:orders,error:ordersError}=productIds.length
     ? await db.from("orders")
@@ -106,7 +106,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
     <h2>Pagamento em conferência</h2>
     <p>Você já pode utilizar sua Área do Cliente. O material será liberado após a confirmação do pagamento.</p>
     {pending.map(order=><div key={order.id} style={{borderTop:"1px solid #e1e7ed",paddingTop:12,marginTop:12}}>
-      <p><strong>E-book IBS e CBS na Prática</strong> · R$ {(order.amount_cents/100).toFixed(2).replace(".",",")}</p>
+      <p><strong>{catalog.find(book=>book.id===order.product_id)?.name??"E-book"}</strong> · R$ {(order.amount_cents/100).toFixed(2).replace(".",",")}</p>
       <form action={verifyPendingPayment}>
         <input type="hidden" name="orderId" value={order.id}/>
         <button type="submit" style={{background:"#c9a227",border:0,borderRadius:6,padding:"12px 20px",fontWeight:800,cursor:"pointer"}}>
