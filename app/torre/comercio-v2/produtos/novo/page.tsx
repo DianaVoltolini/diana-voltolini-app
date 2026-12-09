@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { saveCommerceV2Product, prepareCommerceSale, saveCommerceBlingId } from "../actions";
+import { saveCommerceV2Product, prepareCommerceSale, saveCommerceBlingId, setCommerceCheckout } from "../actions";
 import css from "../../commercial.module.css";
 import PricingModeFields from "./PricingModeFields";
 import MoneyInput from "./MoneyInput";
@@ -31,11 +31,13 @@ const messages: Record<string,string> = {
   comercial_preco: "Cadastre um preço normal válido antes de preparar a venda.",
   comercial_conflito: "Existe um cadastro de venda com este código. Nenhum cadastro existente foi alterado.",
   comercial_salvar: "Não foi possível concluir a preparação comercial. Confira o cadastro e tente novamente.",
+  checkout_requisitos: "Confira o preço, o ID Bling e a configuração de entrega antes de liberar vendas.",
+  checkout_salvar: "Não foi possível alterar a disponibilidade do checkout.",
   bling_id: "Informe um ID Bling numérico positivo válido.",
   bling_salvar: "Não foi possível atualizar o vínculo Bling. Confira o cadastro comercial.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
-export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string}>}){
+export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string}>}){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
@@ -123,6 +125,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     {q.novo === "1" && <p className={css.message} role="status">Produto salvo.</p>}
     {product && <section className={css.section}>
       <h2>Preparação comercial</h2>
+      {q.checkout && <p role="status" className={css.message}>{q.checkout==="on"?"Checkout habilitado.":"Novas vendas desabilitadas."}</p>}
       {q.bling==="1" && <p role="status" className={css.message}>ID Bling salvo.</p>}
       {q.comercial==="1" && <p role="status" className={css.message}>Cadastro comercial vinculado. Nenhuma venda foi ativada.</p>}
       {sale?.error ? <p className={css.error}>Não foi possível consultar a integração comercial.</p> : sale?.data ? <>
@@ -133,7 +136,15 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
           <div className={css.actions}><button type="submit">Salvar ID Bling</button></div>
         </form>
         <p>Checkout: {sale.data.active && sale.data.checkout_enabled && sale.data.bling_product_id ? "Habilitado" : "Ainda não liberado"}</p>
-        <p className={css.note}>O preço vigente vem da oferta deste produto. A preparação não ativa vendas, cobranças ou entregas.</p>
+        <p className={css.note}>O preço vigente vem da oferta deste produto.</p>
+        <a className={css.secondary} href={"https://dianavoltolini.com.br/checkout/"+encodeURIComponent(sale.data.code)} target="_blank" rel="noopener noreferrer">Abrir checkout</a>
+        {product.pricing_mode==="catalog" && <form action={setCommerceCheckout} className={css.form}>
+          <input type="hidden" name="id" value={product.id}/>
+          <input type="hidden" name="operation" value={sale.data.checkout_enabled?"off":"on"}/>
+          {!sale.data.checkout_enabled && <label><input type="checkbox" name="confirmed" value="yes" required/> Conferi a configuração de entrega e autorizo a liberação de cobranças reais.</label>}
+          <div className={css.actions}><button type="submit">{sale.data.checkout_enabled?"Desabilitar vendas":"Habilitar vendas"}</button></div>
+          <p className={css.note}>Desabilitar novas vendas não altera os acessos já concedidos.</p>
+        </form>}
       </> : product.pricing_mode==="catalog" ? <form action={prepareCommerceSale} className={css.form}>
         <input type="hidden" name="id" value={product.id}/>
         <label>ID do produto no Bling<input name="bling_product_id" inputMode="numeric" pattern="[1-9][0-9]{0,15}" maxLength={16} required/></label>
