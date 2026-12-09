@@ -11,6 +11,7 @@ export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
 const messages: Record<string,string> = {
+  prazo_acesso: "Informe um prazo inteiro entre 0 e 36500 dias.",
   validacao: "Verifique os campos obrigatórios e o tamanho dos textos.",
   url: "O link da página deve usar HTTPS. Verifique o endereço informado.",
   codigo: "Código inválido.",
@@ -41,7 +42,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
-    .select("id,code,name,product_type,description,delivery_description,sales_page_url,pricing_mode,sales_product_id")
+    .select("id,code,name,product_type,description,delivery_description,sales_page_url,pricing_mode,sales_product_id,access_days")
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
   const sale = product?.sales_product_id ? await db.from("products").select("code,active,checkout_enabled,bling_product_id").eq("id",product.sales_product_id).maybeSingle() : null;
@@ -85,6 +86,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
           <label>Nome do produto<input name="name" required minLength={3} maxLength={180} placeholder="Nome do produto" defaultValue={product?.name??""}/></label>
         </div>
         <label>Descrição<textarea name="description" rows={5} maxLength={8000} defaultValue={product?.description??""}/></label>
+        <label>Prazo de acesso (dias)<input name="access_days" type="number" min={0} max={36500} step={1} defaultValue={product?.access_days??""} readOnly={product?.code==="ASSINATURA-FISCAL-001"}/><small>0 = sem expiração; vazio = não configurado. Fiscal na Prática mantém a renovação própria. Campo em preparação: ainda não altera acessos.</small></label>
         <label>Descrição da entrega<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""}/></label>
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
         <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem habilita vendas automaticamente.</p>
