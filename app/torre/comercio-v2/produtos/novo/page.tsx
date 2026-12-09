@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { saveCommerceV2Product, prepareCommerceSale } from "../actions";
 import css from "../../commercial.module.css";
 import PricingModeFields from "./PricingModeFields";
+import MoneyInput from "./MoneyInput";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
@@ -91,8 +92,8 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
           <input type="hidden" name="offer_id" value={offer?.id??""}/>
           <input type="hidden" name="offer_version" value={offer?.version??1}/>
           <div className={css.formRowBalanced}>
-            <label>Preço normal (R$)<input name="regular_price" inputMode="decimal" placeholder="0,00" defaultValue={priceText(offer?.regular_price_cents)}/></label>
-            <label>Preço promocional (R$) — opcional<input name="promotional_price" inputMode="decimal" placeholder="0,00" defaultValue={priceText(offer?.promotional_price_cents)}/></label>
+            <label>Preço normal (R$)<MoneyInput name="regular_price" initialCents={offer?.regular_price_cents}/></label>
+            <label>Preço promocional (R$) — opcional<MoneyInput name="promotional_price" initialCents={offer?.promotional_price_cents}/></label>
           </div>
           <div className={css.formRowBalanced}>
             <label>Início da promoção<input type="date" name="promo_starts_on" defaultValue={offer?.promo_starts_on??""}/></label>
