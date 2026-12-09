@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { saveCommerceV2Product } from "../actions";
+import { saveCommerceV2Product, prepareCommerceSale } from "../actions";
 import css from "../../commercial.module.css";
 import PricingModeFields from "./PricingModeFields";
 export const dynamic="force-dynamic";
@@ -26,15 +26,20 @@ const messages: Record<string,string> = {
   preco_validacao: "Confira os valores e as duas datas da promoção. O valor promocional deve ser menor que o normal.",
   preco_conflito: "O preço foi alterado ou há mais de uma oferta. Confira o cadastro antes de salvar.",
   preco_salvar: "O produto foi salvo, mas o preço não pôde ser atualizado. Confira os dados atuais.",
+  comercial_modo: "A preparação automática exige preço de cadastro e código com letras, números ou hífen. Serviços individuais aguardam integração de propostas.",
+  comercial_preco: "Cadastre um preço normal válido antes de preparar a venda.",
+  comercial_conflito: "Existe um cadastro de venda com este código. Nenhum cadastro existente foi alterado.",
+  comercial_salvar: "Não foi possível concluir a preparação comercial. Confira o cadastro e tente novamente.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
-export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string}>}){
+export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string}>}){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
     .select("id,code,name,product_type,description,delivery_description,sales_page_url,pricing_mode,sales_product_id")
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
+  const sale = product?.sales_product_id ? await db.from("products").select("code,active,checkout_enabled,bling_product_id").eq("id",product.sales_product_id).maybeSingle() : null;
   const acceptsMaterials = !product || product.product_type !== "service";
   const materialData = acceptsMaterials ? await Promise.all([
     db.from("commerce_v2_materials").select("id,title,is_archived,available_to_student").order("title").limit(500),
@@ -113,6 +118,20 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
       </form>
     </section>}
     {q.novo === "1" && <p className={css.message} role="status">Produto salvo.</p>}
+    {product && <section className={css.section}>
+      <h2>Preparação comercial</h2>
+      {q.comercial==="1" && <p role="status" className={css.message}>Cadastro comercial vinculado. Nenhuma venda foi ativada.</p>}
+      {sale?.error ? <p className={css.error}>Não foi possível consultar a integração comercial.</p> : sale?.data ? <>
+        <p>Cadastro comercial: {sale.data.code}</p>
+        <p>Vínculo Bling: {sale.data.bling_product_id ? "Configurado" : "Pendente"}</p>
+        <p>Checkout: {sale.data.active && sale.data.checkout_enabled && sale.data.bling_product_id ? "Habilitado" : "Ainda não liberado"}</p>
+        <p className={css.note}>O preço vigente vem da oferta deste produto. A preparação não ativa vendas, cobranças ou entregas.</p>
+      </> : product.pricing_mode==="catalog" ? <form action={prepareCommerceSale} className={css.form}>
+        <input type="hidden" name="id" value={product.id}/>
+        <p className={css.note}>Cria o cadastro de venda vinculado ao checkout existente, sem habilitar pagamentos. Salve primeiro os preços e materiais.</p>
+        <div className={css.actions}><button type="submit">Preparar cadastro de venda</button></div>
+      </form> : <p className={css.note}>Serviço por proposta individual. O fluxo de proposta deve estar integrado antes da liberação comercial.</p>}
+    </section>}
     {history && <section className={css.section}><h2>Histórico de preços</h2>
       {history.error ? <p className={css.error}>Não foi possível consultar o histórico.</p> :
         <ol>{(history.data??[]).map(row=><li key={row.id}>Versão {row.version} · {new Date(row.saved_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · R$ {priceText(row.regular_price_cents)}{row.promotional_price_cents!==null?" · Promoção R$ "+priceText(row.promotional_price_cents):""}</li>)}</ol>}

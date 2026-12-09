@@ -319,3 +319,39 @@ export async function saveProductMaterial(form: FormData) {
   revalidatePath("/torre/biblioteca/materiais/novo");
   redirect(editor + "&materiais=salvo#materiais");
 }
+
+
+/** Prepara o cadastro real de venda sem habilitar cobrança ou entrega. */
+export async function prepareCommerceSale(form: FormData) {
+  await requireAdmin();
+  const id=read(form,"id",36);
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) destination("indisponivel");
+  const db=getSupabaseAdmin();
+  const {data:product,error}=await db.from("commerce_v2_products")
+    .select("id,code,name,description,product_type,pricing_mode,sales_product_id").eq("id",id).maybeSingle();
+  if(error||!product) destination("indisponivel",id);
+  if(product.sales_product_id) redirect(route+"/novo?editar="+id+"&comercial=1");
+  if(product.pricing_mode!=="catalog"||!/^[A-Z0-9][A-Z0-9-]{2,59}$/.test(product.code)) destination("comercial_modo",id);
+  const {data:offers,error:offerError}=await db.from("commerce_v2_offers")
+    .select("regular_price_cents,currency").eq("product_id",id).limit(2);
+  if(offerError||offers?.length!==1||offers[0].currency!=="BRL"||!Number.isSafeInteger(offers[0].regular_price_cents)||offers[0].regular_price_cents<=0) destination("comercial_preco",id);
+  const {data:matches,error:matchError}=await db.from("products").select("id,code,active,checkout_enabled,name")
+    .ilike("code",product.code).limit(2);
+  if(matchError||!matches||matches.length>1) destination("comercial_conflito",id);
+  let saleId=matches[0]?.id;
+  if(saleId && (matches[0].code!==product.code||matches[0].active||matches[0].checkout_enabled||matches[0].name!==product.name)) destination("comercial_conflito",id);
+  if(!saleId){
+    const {data:created,error:createError}=await db.from("products").insert({
+      code:product.code,name:product.name,description:product.description,
+      product_type:product.product_type==="service"?"service":product.product_type==="course"?"course":"digital",
+      price_cents:offers[0].regular_price_cents,currency:"BRL",active:false,checkout_enabled:false
+    }).select("id").single();
+    if(createError||!created) destination("comercial_salvar",id);
+    saleId=created.id;
+  }
+  const {data:linked,error:linkError}=await db.from("commerce_v2_products")
+    .update({sales_product_id:saleId}).eq("id",id).eq("code",product.code).eq("pricing_mode","catalog").is("sales_product_id",null).select("id").maybeSingle();
+  if(linkError||!linked) destination("comercial_salvar",id);
+  revalidatePath(route);
+  redirect(route+"/novo?editar="+id+"&comercial=1");
+}
