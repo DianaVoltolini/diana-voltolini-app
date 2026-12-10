@@ -5,7 +5,7 @@ import ProductOffer from "../product-offer";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { ebookAccessDateLabel, ebookAccessUntil, ebookAccessActive } from "@/lib/ebooks/access";
+import { ebookAccessDateLabel, purchasedAccess } from "@/lib/ebooks/access";
 import { EBOOK_PRODUCT_CODE, getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
 import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 
@@ -93,7 +93,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
       .not("paid_at","is",null).order("paid_at",{ascending:false}).limit(200)
     : {data:[] as BookOrder[],error:null};
   if(ordersError) throw new Error("Não foi possível verificar seus e-books.");
-  const bought=(orders??[]) as BookOrder[];
+  const bought=((orders??[]) as BookOrder[]).filter(order=>purchasedAccess(order).active);
   const ownedBooks=catalog.filter(product=>bought.some(order=>order.product_id===product.id));
   const byProduct=new Map(await Promise.all(ownedBooks.map(async book=>{
     const order=bought.find(item=>item.product_id===book.id);
@@ -139,8 +139,8 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
       {pendingCard}
       <div style={{display:"grid",gap:22}}>
         {ownedBooks.map(book=>{
-          const expiresAt=ebookAccessUntil(bought.filter(order=>order.product_id===book.id));
-          const active=ebookAccessActive(expiresAt);
+          const selected=bought.find(order=>order.product_id===book.id)!;
+          const {active,until:expiresAt}=purchasedAccess(selected);
           const isIbsCbs=book.code===EBOOK_PRODUCT_CODE;
           const planned=byProduct.get(book.id)??[];
           const newEbookReady=planned.some(item=>item.category==="ebook"&&item.isReleased);
@@ -149,7 +149,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
             <h2 style={{fontFamily:"Georgia,serif",fontSize:27,margin:"0 0 16px"}}>{isIbsCbs?"IBS e CBS na Prática":book.name}</h2>
             {isIbsCbs&&<p>Guia de 21 páginas sobre IBS, CBS, compras, vendas, créditos e emissão de notas fiscais.</p>}
             <p style={{fontWeight:700,color:"#167241"}}>Pagamento confirmado</p>
-            <p>Seu acesso ao e-book termina em <strong>{expiresAt?ebookAccessDateLabel(expiresAt):"data indisponível"}</strong>.</p>
+            <p>{expiresAt?<>Seu acesso ao e-book termina em <strong>{ebookAccessDateLabel(expiresAt)}</strong>.</>:"Acesso sem expiração."}</p>
             <p>Durante o período de acesso, você pode baixar a versão mais recente do material, incluindo eventuais atualizações sem custo adicional.</p>
             {active&&isIbsCbs&&!newEbookReady?
               <a href="/api/ebooks/ibs-cbs-na-pratica/download"

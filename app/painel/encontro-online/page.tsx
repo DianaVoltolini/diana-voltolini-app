@@ -4,7 +4,7 @@ import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
-import {ebookAccessActive,ebookAccessDateLabel,ebookAccessUntil} from "@/lib/ebooks/access";
+import {purchasedAccess,ebookAccessDateLabel} from "@/lib/ebooks/access";
 import {confirmEncounterAttendance} from "./actions";
 import {getStudentMaterialsForOrder} from "@/lib/commerce-v2/student-delivery";
 import {parseEncounterLink} from "@/lib/commerce-v2/encounter-link";
@@ -44,7 +44,7 @@ export default async function EncounterPage({searchParams}:Props){
         .order("paid_at",{ascending:false}).limit(100)
     : {data:[] as PaidOrder[],error:null};
   if(ordersError) throw new Error("Não foi possível consultar suas inscrições.");
-  const purchases=(orders??[]) as PaidOrder[];
+  const purchases=((orders??[]) as PaidOrder[]).filter(order=>purchasedAccess(order).active);
   const confirmationResult= purchases.length
     ? await db.from("encounter_attendance_confirmations")
        .select("order_id,attendee_name,attendance_status,terms_acknowledged_at,reminder_opt_in")
@@ -73,16 +73,15 @@ export default async function EncounterPage({searchParams}:Props){
   return <ProductPage title="Meus Encontros Online" description="Suas inscrições, materiais e orientações, organizados por encontro.">
     <div className={styles.stack}>
     {!purchases.length && <section className={`${styles.encounterCard} ${styles.empty}`}>
-      <h2 className={styles.productTitle}>Você ainda não possui encontros confirmados</h2>
-      <p>Quando a confirmação do pagamento estiver registrada, sua inscrição aparecerá aqui.</p>
+      <h2 className={styles.productTitle}>Você não possui encontros com acesso vigente</h2>
+      <p>Consulte suas inscrições anteriores em Minhas Compras. Novas inscrições aparecem após a confirmação do pagamento.</p>
       <Link className={styles.primaryButton} href="/painel/outros-produtos">Conhecer os encontros →</Link>
     </section>}
     {purchases.map(order=>{
       const product=catalog.find(item=>item.id===order.product_id);
       if(!product)return null;
       const isFirstEncounter=product.code===knownEncounterCode;
-      const expiresAt=ebookAccessUntil([order]);
-      const inAccessPeriod=ebookAccessActive(expiresAt);
+      const {active:inAccessPeriod,until:expiresAt}=purchasedAccess(order);
       const confirmation=confirmations.get(order.id);
       const publishedMaterials=(availableMaterials??[]).filter(item=>item.product_id===order.product_id);
       const studentMaterials=studentMaterialsByOrder.get(order.id)??[];
