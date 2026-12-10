@@ -59,3 +59,16 @@ export function purchasedAccess(order:PurchasedAccessOrder,now=new Date()):{acti
   const until=new Date(addCivilDays(saoPauloCivilDate(paid),days)+"T12:00:00.000Z");
   return {active:ebookAccessActive(until,now),until};
 }
+
+// Escolhe o direito vigente mais longo, sem reduzir direitos de compras anteriores.
+export function bestPurchasedOrder<T extends PurchasedAccessOrder>(orders:T[],now=new Date()):T|undefined{
+ let best:T|undefined;
+ let score=-Infinity;
+ for(const order of orders){
+  const right=purchasedAccess(order,now);
+  if(!right.active)continue;
+  const end=right.until?.getTime()??Infinity;
+  if(!best||end>score){best=order;score=end;}
+ }
+ return best;
+}

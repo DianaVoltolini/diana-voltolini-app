@@ -41,3 +41,15 @@ test("prazo contratado: 30 dias, ilimitado, legado e pagamento obrigatório",()=
  assert.equal(purchasedAccess({...order,paid_at:null,access_days:0}).active,false);
  assert.equal(purchasedAccess({...order,access_days:-1}).active,false);
 });
+
+test("compras repetidas preservam o maior direito vigente, inclusive ilimitado",()=>{
+ const {bestPurchasedOrder}=exports;
+ const old={...paid("2026-11-12T12:00:00Z")[0],access_days:90};
+ const recent={...paid("2026-12-01T12:00:00Z")[0],access_days:10};
+ const now=new Date("2026-12-05T12:00:00Z");
+ assert.equal(bestPurchasedOrder([recent,old],now),old);
+ const unlimited={...old,access_days:0};
+ assert.equal(bestPurchasedOrder([recent,unlimited],now),unlimited);
+ assert.equal(bestPurchasedOrder([recent,old],new Date("2027-03-01")),undefined);
+ assert.equal(bestPurchasedOrder([{...old,paid_at:null}],now),undefined);
+});
