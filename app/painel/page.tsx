@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { fiscalDate, getFiscalAccess, shiftFiscalDate } from "@/lib/fiscal/subscription-access";
-import { purchasedAccess, ebookAccessDateLabel } from "@/lib/ebooks/access";
+import { purchasedAccess, ebookAccessDateLabel, bestPurchasedOrder } from "@/lib/ebooks/access";
 import { EBOOK_PRODUCT_CODE, getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
 import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 import styles from "./dashboard.module.css";
@@ -43,7 +43,9 @@ async function getPurchasedEbookCards(userId: string): Promise<PurchaseCard[]> {
 
   const latestOrders = new Map<string, NonNullable<typeof orders>[number]>();
   for (const order of orders ?? []) {
-    if (purchasedAccess(order).active && !latestOrders.has(order.product_id)) latestOrders.set(order.product_id, order);
+    const previous=latestOrders.get(order.product_id);
+    const best=bestPurchasedOrder(previous?[previous,order]:[order]);
+    if(best)latestOrders.set(order.product_id,best);
   }
   const productsById = new Map(products.map(product => [product.id, product]));
   const cards = await Promise.all(Array.from(latestOrders.values(), async (order): Promise<PurchaseCard | null> => {
