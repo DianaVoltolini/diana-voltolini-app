@@ -5,7 +5,7 @@ import ProductOffer from "../product-offer";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { ebookAccessDateLabel, purchasedAccess } from "@/lib/ebooks/access";
+import { ebookAccessDateLabel, purchasedAccess, bestPurchasedOrder } from "@/lib/ebooks/access";
 import { EBOOK_PRODUCT_CODE, getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
 import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 
@@ -96,7 +96,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
   const bought=((orders??[]) as BookOrder[]).filter(order=>purchasedAccess(order).active);
   const ownedBooks=catalog.filter(product=>bought.some(order=>order.product_id===product.id));
   const byProduct=new Map(await Promise.all(ownedBooks.map(async book=>{
-    const order=bought.find(item=>item.product_id===book.id);
+    const order=bestPurchasedOrder(bought.filter(item=>item.product_id===book.id));
     return [book.id,order?await getStudentMaterialsForOrder(order):[]] as const;
   })));
 
@@ -139,7 +139,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
       {pendingCard}
       <div style={{display:"grid",gap:22}}>
         {ownedBooks.map(book=>{
-          const selected=bought.find(order=>order.product_id===book.id)!;
+          const selected=bestPurchasedOrder(bought.filter(order=>order.product_id===book.id))!;
           const {active,until:expiresAt}=purchasedAccess(selected);
           const isIbsCbs=book.code===EBOOK_PRODUCT_CODE;
           const planned=byProduct.get(book.id)??[];
@@ -165,7 +165,7 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
               }}>
                 <strong>{material.title}</strong>
                 {material.isReleased?
-                  <p><a href={`/api/commerce-v2/materials/${material.id}/download?pedido=${bought.find(order=>order.product_id===book.id)?.id}`}
+                  <p><a href={`/api/commerce-v2/materials/${material.id}/download?pedido=${bestPurchasedOrder(bought.filter(order=>order.product_id===book.id))?.id}`}
                     style={{display:"inline-block",background:"#c9a227",color:"#102033",padding:"12px 20px",borderRadius:6,fontWeight:800,marginTop:12}}>
                     Baixar material ↓
                   </a></p>:
