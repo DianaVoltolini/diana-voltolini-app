@@ -407,17 +407,12 @@ export async function setCommerceCheckout(form: FormData) {
       const ids=[...new Set(materials.map(m=>m.material_id))];
       const {data:available,error:availableError}=await db.from("commerce_v2_materials").select("id").in("id",ids).eq("is_archived",false).eq("available_to_student",true);
       if(availableError||available?.length!==ids.length) destination("checkout_requisitos",id);
-      // Configure delivery before allowing new charges. Existing access is not revoked.
-      if(!product.student_delivery_active){
-        const {data:delivery,error:deliveryError}=await db.from("commerce_v2_products")
-          .update({student_delivery_active:true}).eq("id",id).eq("code",product.code)
-          .eq("sales_product_id",sale.id).eq("product_type","ebook").select("id").maybeSingle();
-        if(deliveryError||!delivery) destination("checkout_salvar",id);
-      }
     }
   }
-  const {data:updated,error:updateError}=await db.from("products").update(operation==="on"?{active:true,checkout_enabled:true}:{checkout_enabled:false}).eq("id",sale.id).eq("code",product.code).eq("checkout_enabled",sale.checkout_enabled).select("id").maybeSingle();
-  if(updateError||!updated) destination("checkout_salvar",id);
+  const {data:updated,error:updateError}=await db.rpc("set_commerce_checkout_atomic",{
+    p_catalog_id:id,p_sale_id:sale.id,p_expected_enabled:sale.checkout_enabled,p_enable:operation==="on"
+  });
+  if(updateError||updated!==true) destination("checkout_salvar",id);
   revalidatePath(route);
   revalidatePath(route+"/novo");
   redirect(route+"/novo?editar="+id+"&checkout="+operation);
