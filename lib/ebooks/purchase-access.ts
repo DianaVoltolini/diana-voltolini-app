@@ -3,10 +3,10 @@ import "server-only";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ensureClientAccess } from "@/lib/supabase/client-access";
-import { ebookAccessUntil, ebookAccessActive } from "@/lib/ebooks/access";
+import { purchasedAccess, type PurchasedAccessOrder } from "@/lib/ebooks/access";
 
 // Uma compra confirmada de qualquer um dos dois produtos concede acesso
-// ao MESMO e-book. Cada pagamento inicia 90 dias; vale o mais recente.
+// ao MESMO e-book. Cada pagamento inicia o prazo contratado no pedido.
 // A aquisição do encontro é também o registro da inscrição nessa turma.
 export const EBOOK_PRODUCT_CODE = "EBOOK-IBSCBS-001";
 export const ENCOUNTER_PRODUCT_CODE = "ENC-RT-2027-001";
@@ -56,7 +56,7 @@ export async function getEbookPurchaseAccess(userId: string) {
   };
 
   const { data: orders, error: orderError } = await db.from("orders")
-    .select("product_id,paid_at,created_at")
+    .select("product_id,paid_at,created_at,access_days")
     .eq("user_id", userId)
     .in("product_id", productIds)
     .eq("status", "paid")
@@ -67,15 +67,23 @@ export async function getEbookPurchaseAccess(userId: string) {
 
   const paidOrders = orders ?? [];
   const directEbookOrders = paidOrders.filter(order => order.product_id === ebookId);
-  const directEbookExpiresAt = ebookAccessUntil(directEbookOrders);
-  const expiresAt = ebookAccessUntil(paidOrders);
+  function summarize(items:PurchasedAccessOrder[]){
+    const rights=items.map(order=>purchasedAccess(order));
+    const unlimited=rights.some(right=>right.active&&!right.until);
+    const dates=rights.flatMap(right=>right.until?[right.until.getTime()]:[]);
+    return {active:rights.some(right=>right.active),until:unlimited||!dates.length?null:new Date(Math.max(...dates))};
+  }
+  const direct=summarize(directEbookOrders);
+  const combined=summarize(paidOrders);
+  const directEbookExpiresAt=direct.until;
+  const expiresAt=combined.until;
   return {
     hasPaidOrder: paidOrders.length > 0,
     hasDirectEbookOrder: directEbookOrders.length > 0,
     directEbookExpiresAt,
-    directEbookActive: ebookAccessActive(directEbookExpiresAt),
-    hasEncounterOrder: Boolean(encounterId && paidOrders.some(order => order.product_id === encounterId)),
+    directEbookActive: direct.active,
+    hasEncounterOrder: Boolean(encounterId && paidOrders.some(order => order.product_id === encounterId && purchasedAccess(order).active)),
     expiresAt,
-    isActive: ebookAccessActive(expiresAt),
+    isActive: combined.active,
   };
 }

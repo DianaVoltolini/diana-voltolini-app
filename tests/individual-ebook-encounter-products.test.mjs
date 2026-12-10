@@ -51,7 +51,7 @@ test("ciência registrada por pedido pago; lembrete autorizado separadamente",()
 });
 test("download respeita a origem de compra e os prazos independentes",()=>{
  assert.match(download,/get\("origem"\) === "encontro"/);
- assert.match(download,/ebookAccessUntil\(encounterOrders/);
+ assert.match(download,/purchasedAccess\(order\)\.active/);
  assert.match(download,/access\.hasDirectEbookOrder/);
  assert.match(download,/access\.directEbookActive/);
 });
@@ -63,7 +63,7 @@ test("materiais privados publicados são baixados apenas pelo respectivo comprad
  assert.match(meeting,/\/api\/encounters\/materials\//);
  assert.match(materialsApi,/\.eq\("user_id",verified\.user\.id\)/);
  assert.match(materialsApi,/\.eq\("product_id",order\.product_id\)/);
- assert.match(materialsApi,/ebookAccessActive\(until\)/);
+ assert.match(materialsApi,/purchasedAccess\(order\)\.active/);
  assert.match(materialsApi,/createSignedUrl\(material\.storage_path,60/);
 });
 

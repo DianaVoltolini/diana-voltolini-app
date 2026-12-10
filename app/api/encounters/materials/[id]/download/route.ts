@@ -2,7 +2,7 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
-import {ebookAccessUntil,ebookAccessActive} from "@/lib/ebooks/access";
+import {purchasedAccess} from "@/lib/ebooks/access";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -20,13 +20,12 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
   try{
     const db=getSupabaseAdmin();
     const {data:order,error:orderError}=await db.from("orders")
-      .select("id,product_id,paid_at,created_at").eq("id",orderId)
+      .select("id,product_id,paid_at,created_at,access_days").eq("id",orderId)
       .eq("user_id",verified.user.id).eq("status","paid")
       .not("paid_at","is",null).maybeSingle();
     if(orderError)throw orderError;
     if(!order)return invalid(403,"Compra não autorizada.");
-    const until=ebookAccessUntil([order]);
-    if(!ebookAccessActive(until))return invalid(403,"O prazo de acesso aos materiais deste encontro terminou.");
+    if(!purchasedAccess(order).active)return invalid(403,"O prazo de acesso aos materiais deste encontro terminou.");
     const {data:product,error:productError}=await db.from("products")
       .select("code").eq("id",order.product_id).maybeSingle();
     if(productError)throw productError;
