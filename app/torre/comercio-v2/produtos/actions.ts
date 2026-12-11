@@ -393,8 +393,8 @@ export async function setCommerceCheckout(form: FormData) {
   const db=getSupabaseAdmin();
   const {data:product,error}=await db.from("commerce_v2_products").select("code,product_type,pricing_mode,sales_product_id,student_delivery_active").eq("id",id).maybeSingle();
   if(error||!product?.sales_product_id||product.pricing_mode!=="catalog") destination("checkout_requisitos",id);
-  const {data:sale,error:saleError}=await db.from("products").select("id,code,active,checkout_enabled,bling_product_id,currency").eq("id",product.sales_product_id).eq("code",product.code).maybeSingle();
-  if(saleError||!sale) destination("checkout_requisitos",id);
+  const {data:sale,error:saleError}=await db.from("products").select("id,code,active,checkout_enabled,bling_product_id,currency").eq("id",product.sales_product_id).maybeSingle();
+  if(saleError||!sale||sale.code.toLowerCase()!==product.code.toLowerCase()) destination("checkout_requisitos",id);
   if(operation==="on"){
     if(form.get("confirmed")!=="yes"||sale.currency!=="BRL"||!Number.isSafeInteger(sale.bling_product_id)||sale.bling_product_id<=0) destination("checkout_requisitos",id);
     const {data:offers,error:offerError}=await db.from("commerce_v2_offers").select("regular_price_cents,currency,promotional_price_cents,promo_starts_on,promo_ends_on").eq("product_id",id).limit(2);
