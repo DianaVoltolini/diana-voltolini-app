@@ -164,11 +164,13 @@ export default async function PainelPage() {
     });
   }
 
+  const isService = (card: PurchaseCard) => card.href.startsWith("/painel/diagnosticos/") || card.href.startsWith("/painel/analises-fiscais/");
+  const groups = [{title:"Minha assinatura",items:cards.filter(c=>c.title==="Fiscal na Prática")},{title:"Meus materiais e encontros",items:cards.filter(c=>c.title!=="Fiscal na Prática"&&!isService(c))},{title:"Meus atendimentos",items:cards.filter(isService)}];
   return <main className={styles.page}>
     <div className={styles.container}>
-      <header className={styles.welcome}><h1>Olá, {name}.</h1><p>Acesse seus produtos, serviços e conteúdos exclusivos.</p></header>
+      <header className={styles.welcome}><span className={styles.kicker}>SEU ESPAÇO DE CONHECIMENTO</span><h1>Olá, {name}.</h1><p>Acesse seus produtos, serviços e conteúdos exclusivos.</p></header>
       <section className={styles.section} id="meus-acessos" aria-labelledby="minhas-compras">
-        <div className={styles.sectionTop}><h2 id="minhas-compras">Minhas compras</h2></div>
+        <div className={styles.sectionTop}><h2 id="minhas-compras">Seus acessos</h2><Link className={styles.sectionLink} href="/painel/minhas-compras">Histórico de compras →</Link></div>
         {pendingDiagnostics.length > 0 && diagnostic && <div className={styles.attention}>
           <strong>Diagnóstico aguardando sua ação</strong>
           <Link href={"/painel/diagnosticos/" + diagnostic.id}>Ver próximos passos →</Link>
@@ -181,9 +183,9 @@ export default async function PainelPage() {
           <strong>Fiscal na Prática próximo do vencimento</strong>
           <Link href="/painel/minha-assinatura#renovacao">Ver opções de renovação →</Link>
         </div>}
-        <div className={styles.cards}>
-          {cards.map(card => <article key={card.id ?? card.title} className={card.href === "/painel/assinatura" ? styles.card + " " + styles.subscriptionCard : styles.card}>
-            <div className={styles.cardTop}>
+        {groups.filter(group=>group.items.length).map(group=><section key={group.title} className={styles.accessGroup}><h3 className={styles.groupTitle}>{group.title}</h3><div className={styles.cards}>
+          {group.items.map(card => <article key={card.id ?? card.title} className={card.href === "/painel/assinatura" ? styles.card + " " + styles.subscriptionCard : styles.card}>
+            <div className={styles.cardTop}><span className={styles.categoryMark} aria-hidden="true">{isService(card)?"§":card.href==="/painel/encontro-online"?"21 JAN":card.title==="Fiscal na Prática"?"FP":"PDF"}</span>
               <span className={card.tone ? styles[card.tone + "Chip"] : styles.chip}>{card.status}</span>
             </div>
             <h3>{card.title}</h3>
@@ -193,13 +195,14 @@ export default async function PainelPage() {
               ? <a href={card.href}>{card.action} <span aria-hidden="true">↓</span></a>
               : <Link href={card.href}>{card.action} <span aria-hidden="true">→</span></Link>}
           </article>)}
+          </div></section>)}
           {!cards.length && <div className={styles.empty}>
             <h3>Você ainda não tem compras disponíveis</h3>
             <p>Se você acabou de comprar, acompanhe a confirmação do pagamento.</p>
             <Link href="/painel/minhas-compras">Acompanhar minhas compras →</Link>
           </div>}
-        </div>
       </section>
+      <section className={styles.section} aria-label="Acesso rápido"><h2 className={styles.groupTitle}>Acesso rápido</h2><div className={styles.quick}><Link className={styles.quickCard} href="/painel/meus-dados"><span className={styles.quickIcon}>01</span><div><strong>Meus dados</strong><small>Cadastro e extrato</small></div><b>→</b></Link><Link className={styles.quickCard} href="/painel/minhas-compras"><span className={styles.quickIcon}>02</span><div><strong>Histórico de compras</strong><small>Consulte suas contratações</small></div><b>→</b></Link></div></section>
       {!fiscal.allowed && <footer className={styles.resources}>
         <Link href="/painel/outros-produtos">Conhecer outros produtos</Link>
         <a href="https://dianavoltolini.com.br/blog" target="_blank" rel="noopener noreferrer">Acessar o Blog Fiscal ↗</a>
