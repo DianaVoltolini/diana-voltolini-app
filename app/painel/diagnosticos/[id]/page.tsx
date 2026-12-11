@@ -675,8 +675,8 @@ export default async function DiagnosticPage({
     notFound();
   }
 
-  const {data:order,error:orderError}=await supabase.from("orders").select("paid_at,created_at,access_days").eq("id",diagnostic.order_id).eq("user_id",userId).eq("status","paid").maybeSingle();
-  if(orderError||!order||!purchasedServiceAccess(order,diagnostic).active)notFound();
+  const {data:accessOrder,error:orderError}=await supabase.from("orders").select("paid_at,created_at,access_days").eq("id",diagnostic.order_id).eq("user_id",userId).eq("status","paid").maybeSingle();
+  if(orderError||!accessOrder||!purchasedServiceAccess(accessOrder,diagnostic).active)notFound();
 
   const [
     {
