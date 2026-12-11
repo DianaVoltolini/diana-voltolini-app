@@ -107,7 +107,7 @@ export default async function PainelLayout({
   });
   return <div className={styles.shell}>
     <header className={styles.topbar}>
-      <a className={styles.brand} href="https://dianavoltolini.com.br" aria-label="Diana Voltolini — voltar ao site"><Image src="/brand/logo-dark.png" alt="Diana Voltolini" width={1544} height={572} priority /></a>
+      <a className={styles.brand} href="https://dianavoltolini.com.br" aria-label="Diana Voltolini — voltar ao site"><Image src="/brand/logo-institucional.png" alt="Diana Voltolini" width={1544} height={572} priority /></a>
       <div className={styles.noticeArea}><MaterialUpdatesBell notices={notices}/></div>
       <details className={styles.mobileTopMenu}><summary aria-label="Abrir menu de navegação"><span aria-hidden="true">☰</span></summary><nav aria-label="Menu do cliente"><a href="/painel">Visão Geral</a><a href="/painel/meus-dados">Meus Dados</a><a href="/painel/minhas-compras">Minhas Compras</a>{(hasDiagnostics||hasEbook||hasEncounter||hasSubscription||hasFiscalHistory||hasFiscalAnalysis)&&<div className={styles.mobilePurchaseLinks}>{hasDiagnostics&&<Link href="/painel/diagnosticos">Diagnósticos</Link>}{hasFiscalAnalysis&&<Link href="/painel/analises-fiscais">Análises Fiscais</Link>}{hasEbook&&<a href="/painel/ebooks">E-books</a>}{hasEncounter&&<a href="/painel/encontro-online">Encontro Online</a>}{(hasSubscription||hasFiscalHistory)&&<Link href="/painel/minha-assinatura">Minha Assinatura</Link>}</div>}<a href="/painel/outros-produtos">Outros Produtos</a><form action={logout}><button type="submit">Sair da conta</button></form></nav></details>
       <div className={styles.headerActions}>
