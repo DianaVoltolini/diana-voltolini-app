@@ -37,20 +37,22 @@
 }
 
 
-/* Identidade institucional da Área do Cliente. */
+/* Navegação clara, alinhada ao site institucional. */
 .shell{background:#eef1f5}
-.topbar{background:#102238;border-bottom:2px solid #b69a58}
-.brand{background:#fff;border-radius:8px;padding:5px 12px}
-.brand img{max-height:58px}
-.siteLink{color:#f0e4c8}
-.logout{background:#d4b675;color:#102238}
-.sidebar{background:#142a43;border-right:1px solid #30435a}
-.intro,.group{color:#e8cb89}
-.groupHeading,.link,.subLink{color:#f3f5f8}
-.link small,.empty{color:#c3cfdd}
-.link:hover,.subLink:hover{background:#243b55;color:#fff}
-.link[aria-current="page"],.subLink[aria-current="page"]{background:#30435a;color:#ffe0a0;box-shadow:inset 3px 0 #d4b675}
-.purchaseGroup,.otherGroup{border-color:#b69a58}
-.purchaseLinks{border-color:#806b45}
-.link:focus-visible,.subLink:focus-visible,.logout:focus-visible,.siteLink:focus-visible{outline:2px solid #e8cb89;outline-offset:3px}
-@media(max-width:900px){.brand{padding:4px 8px}.brand img{max-height:48px}.topbar{gap:12px}.mobileTopMenu nav{background:#142a43;border-color:#30435a}.mobileTopMenu nav a,.mobileTopMenu nav button,.mobileTopMenu nav .mobilePurchaseLinks a{color:#f3f5f8}.mobileTopMenu nav a:hover,.mobileTopMenu nav button:hover{background:#30435a;color:#ffe0a0}}
+.topbar{background:#fff;border-bottom:1px solid #e8e4dc}
+.brand{background:transparent;border-radius:0;padding:0}
+.brand img{max-height:68px}
+.siteLink{color:#102033}
+.logout{background:#fff;color:#102033;border:1px solid #c9c9c9;border-radius:5px}
+.logout:hover{background:#f6f3eb}
+.sidebar{background:#f6f3eb;border-right:1px solid #e8e4dc}
+.intro,.group{color:#79590c}
+.groupHeading,.link,.subLink{color:#102033}
+.link small,.empty{color:#596778}
+.link:hover,.subLink:hover{background:#eee9df;color:#102033}
+.link[aria-current="page"],.subLink[aria-current="page"]{background:#e9e2d4;color:#102033;box-shadow:none}
+.purchaseGroup,.otherGroup,.group{border:0;padding-top:0}
+.purchaseGroup,.otherGroup{margin-top:20px}
+.purchaseLinks,.mobilePurchaseLinks{border:0}
+.link:focus-visible,.subLink:focus-visible,.logout:focus-visible,.siteLink:focus-visible{outline:2px solid #927126;outline-offset:3px}
+@media(max-width:900px){.topbar{gap:12px}.brand img{max-height:58px}.mobileTopMenu nav{background:#f6f3eb;border-color:#e8e4dc}.mobileTopMenu nav a,.mobileTopMenu nav button,.mobileTopMenu nav .mobilePurchaseLinks a{color:#102033}.mobileTopMenu nav a:hover,.mobileTopMenu nav button:hover{background:#e9e2d4;color:#102033}.mobileTopMenu nav form{border:0}}
