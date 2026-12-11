@@ -15,6 +15,7 @@ import {
   redirect,
 } from "next/navigation";
 
+import { purchasedServiceAccess } from "@/lib/ebooks/access";
 import { createClient } from "@/lib/supabase/server";
 
 
@@ -653,7 +654,8 @@ export default async function DiagnosticPage({
           client_deadline_at,
           analysis_started_at,
           company_id,
-          order_id
+          order_id,
+          completed_at
         `,
       )
       .eq(
@@ -672,6 +674,9 @@ export default async function DiagnosticPage({
   ) {
     notFound();
   }
+
+  const {data:order,error:orderError}=await supabase.from("orders").select("paid_at,created_at,access_days").eq("id",diagnostic.order_id).eq("user_id",userId).eq("status","paid").maybeSingle();
+  if(orderError||!order||!purchasedServiceAccess(order,diagnostic).active)notFound();
 
   const [
     {

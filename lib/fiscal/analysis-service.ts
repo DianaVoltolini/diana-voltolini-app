@@ -1,3 +1,4 @@
+import {purchasedServiceAccess} from "@/lib/ebooks/access";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 
@@ -21,9 +22,14 @@ export async function getFiscalClientRequest(id:string){
  const uid=typeof data?.claims?.sub==="string"?data.claims.sub:null;
  if(error||!uid)return null;
  const {data:request,error:requestError}=await getSupabaseAdmin()
-  .from("fiscal_analysis_requests").select("id,user_id,status,paid_at,protocol,question,created_at")
+  .from("fiscal_analysis_requests").select("id,user_id,status,paid_at,protocol,question,created_at,completed_at")
   .eq("id",id).eq("user_id",uid).not("paid_at","is",null).maybeSingle();
  if(requestError||!request)return null;
+ const db=getSupabaseAdmin();
+ const {data:quotes,error:quoteError}=await db.from("fiscal_analysis_quotes").select("order_id").eq("request_id",id).eq("status","accepted");
+ if(quoteError||!quotes?.length)return null;
+ const {data:orders,error:orderError}=await db.from("orders").select("paid_at,created_at,access_days").in("id",quotes.map(q=>q.order_id)).eq("user_id",uid).eq("status","paid");
+ if(orderError||!orders?.some(o=>purchasedServiceAccess(o,request).active))return null;
  return {request,uid};
 }
 export function fiscalFileDownloadName(value:string):string{
