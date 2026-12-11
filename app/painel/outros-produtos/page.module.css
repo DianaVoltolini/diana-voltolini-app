@@ -3,3 +3,6 @@
 .cardHeading{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;flex-wrap:wrap}.cardHeading>span:first-child{color:#98700e;letter-spacing:.13em;font-size:11px;font-weight:850}.acquired{background:#eaf6ee;color:#237349;font-size:11px;font-weight:800;border-radius:100px;padding:7px 11px;white-space:nowrap}
 
 .pending{background:#f7f0dc;color:#876408;font-size:11px;font-weight:800;border-radius:100px;padding:7px 11px;white-space:nowrap}
+
+/* Harmonização institucional da Área do Cliente. */
+.page{background:#eef1f5}.card{border-top:3px solid #b69a58;box-shadow:0 3px 12px rgba(16,34,56,.05)}.cta{background:#102238;color:#fff}.cta:hover{background:#30435a}.cta:focus-visible{outline:3px solid #b69a58;outline-offset:3px}

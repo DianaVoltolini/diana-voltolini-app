@@ -32,3 +32,6 @@
   font-size: 14px;
   font-weight: 700;
 }
+
+/* Harmonização institucional da Área do Cliente. */
+.page{background:#eef1f5}.hero,.welcome{background:#102238;border-bottom:3px solid #b69a58}.quickCard,.card,.offer,.article,.discoveryCard{border-top:3px solid #b69a58;box-shadow:0 3px 12px rgba(16,34,56,.05)}.quickIcon,.symbol,.offerIcon{background:#102238;color:#e8cb89}.card a,.discoveryCard a{background:#102238;color:#fff;border:0;border-radius:8px;padding:12px 14px}.card a:hover,.discoveryCard a:hover{background:#30435a}.blogInvite a,.heroButton{background:#d4b675;color:#102238}
