@@ -72,3 +72,13 @@ export function bestPurchasedOrder<T extends PurchasedAccessOrder>(orders:T[],no
  }
  return best;
 }
+
+// Serviços pagos: o prazo contratado começa na conclusão, não no pagamento.
+export function purchasedServiceAccess(order:PurchasedAccessOrder,service:{status:string;completed_at:string|null},now=new Date()):{active:boolean;until:Date|null}{
+ const paid=order.paid_at?new Date(order.paid_at):null;
+ if(!paid||!Number.isFinite(paid.getTime())||paid>now||service.status==="cancelled")return {active:false,until:null};
+ if(service.status!=="completed")return {active:true,until:null};
+ const completed=service.completed_at?new Date(service.completed_at):null;
+ if(!completed||!Number.isFinite(completed.getTime())||completed<paid||completed>now)return {active:false,until:null};
+ return purchasedAccess({...order,paid_at:service.completed_at},now);
+}
