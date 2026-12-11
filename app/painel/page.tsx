@@ -166,7 +166,7 @@ export default async function PainelPage() {
 
   return <main className={styles.page}>
     <div className={styles.container}>
-      <header className={styles.welcome}><h1>Olá, {name}.</h1></header>
+      <header className={styles.welcome}><h1>Olá, {name}.</h1><p>Acesse seus produtos, serviços e conteúdos exclusivos.</p></header>
       <section className={styles.section} id="meus-acessos" aria-labelledby="minhas-compras">
         <div className={styles.sectionTop}><h2 id="minhas-compras">Minhas compras</h2></div>
         {pendingDiagnostics.length > 0 && diagnostic && <div className={styles.attention}>
@@ -182,7 +182,7 @@ export default async function PainelPage() {
           <Link href="/painel/minha-assinatura#renovacao">Ver opções de renovação →</Link>
         </div>}
         <div className={styles.cards}>
-          {cards.map(card => <article key={card.id ?? card.title} className={styles.card}>
+          {cards.map(card => <article key={card.id ?? card.title} className={card.href === "/painel/assinatura" ? styles.card + " " + styles.subscriptionCard : styles.card}>
             <div className={styles.cardTop}>
               <span className={card.tone ? styles[card.tone + "Chip"] : styles.chip}>{card.status}</span>
             </div>
