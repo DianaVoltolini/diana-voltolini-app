@@ -1,5 +1,6 @@
 // C:\Users\Diana Voltolini\Documents\Aplicativo Saas\diana-app\app\painel\page.tsx
 
+import { purchasedServiceAccess } from "@/lib/ebooks/access";
 import type { Metadata } from "next";
 
 import Image from "next/image";
@@ -35,6 +36,9 @@ type DiagnosticRow = {
 type OrderRow = {
   id: string;
   status: string;
+  paid_at: string | null;
+  created_at: string;
+  access_days: number | null;
 };
 
 type DiagnosticDocumentRow = {
@@ -376,7 +380,10 @@ export default async function DiagnosticosPage() {
         .select(
           `
             id,
-            status
+            status,
+            paid_at,
+            created_at,
+            access_days
           `,
         )
         .eq(
@@ -385,13 +392,11 @@ export default async function DiagnosticosPage() {
         ),
     ]);
 
-  const diagnostics =
-    (diagnosticData ??
-      []) as DiagnosticRow[];
-
   const orders =
     (orderData ??
       []) as OrderRow[];
+
+  const diagnostics = ((diagnosticData ?? []) as DiagnosticRow[]).filter(d=>orders.some(o=>o.id===d.order_id&&o.status==="paid"&&purchasedServiceAccess(o,d).active));
 
   const diagnosticIds =
     diagnostics.map(

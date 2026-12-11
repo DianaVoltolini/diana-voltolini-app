@@ -1,3 +1,4 @@
+import {purchasedServiceAccess} from "@/lib/ebooks/access";
 import type {Metadata} from "next";
 import Link from "next/link";
 import {redirect} from "next/navigation";
@@ -12,7 +13,7 @@ export const metadata:Metadata={
 export const dynamic="force-dynamic";
 
 type ContractedAnalysis={
- id:string;protocol:string|null;status:string;paid_at:string
+ id:string;protocol:string|null;status:string;paid_at:string;completed_at:string|null
 };
 const statusLabels:Record<string,string>={
  paid:"Pagamento confirmado",
@@ -35,12 +36,18 @@ export default async function FiscalAnalysisCustomerPage(){
 
  const db=getSupabaseAdmin();
  const {data:analyses,error}=await db.from("fiscal_analysis_requests")
-  .select("id,protocol,status,paid_at")
+  .select("id,protocol,status,paid_at,completed_at")
   .eq("user_id",userId).not("paid_at","is",null)
   .order("paid_at",{ascending:false}).limit(100);
 
+ const ids=(analyses??[]).map(a=>a.id);
+ const quotes=ids.length?await db.from("fiscal_analysis_quotes").select("request_id,order_id").in("request_id",ids).eq("status","accepted"):{data:[],error:null};
+ const orderIds=(quotes.data??[]).map(q=>q.order_id).filter(Boolean);
+ const orders=orderIds.length?await db.from("orders").select("id,paid_at,created_at,access_days").in("id",orderIds).eq("user_id",userId).eq("status","paid"):{data:[],error:null};
+ const active=(analyses??[]).filter(a=>(quotes.data??[]).some(q=>q.request_id===a.id&&(orders.data??[]).some(o=>o.id===q.order_id&&purchasedServiceAccess(o,a).active)));
+ if(quotes.error||orders.error)throw new Error("Não foi possível verificar o prazo dos atendimentos.");
  // Nunca tratar falha de consulta como ausência de contratação.
- if(!error&&!analyses?.length)redirect("/painel/minhas-compras");
+ if(!error&&!active.length)redirect("/painel/minhas-compras");
 
  return <main className={styles.page}>
   <div className={styles.container}>
@@ -51,7 +58,7 @@ export default async function FiscalAnalysisCustomerPage(){
    </header>
    {error?<p className={styles.error} role="alert">Não foi possível consultar seus atendimentos. Atualize a página.</p>:
     <section className={styles.grid} aria-label="Análises fiscais contratadas">
-     {((analyses??[]) as ContractedAnalysis[]).map(item=>(
+     {(active as ContractedAnalysis[]).map(item=>(
       <Link
        href={"/painel/analises-fiscais/"+item.id}
        className={styles.cardLink}
