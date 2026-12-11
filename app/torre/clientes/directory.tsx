@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import {useMemo,useState} from "react";
 type Row={id:string;name:string;email:string;document:string;phone:string;address:string;products:string[];registered:string};
 const field={background:"#fff",border:"1px solid #d4dfe8",borderRadius:8,padding:"11px 12px",fontSize:13,width:"100%"};
@@ -13,7 +14,7 @@ export default function ClientDirectory({rows}:{rows:Row[];products:{id:string;n
  </div>
  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap",marginBottom:12}}><p style={{fontSize:12,color:"#68788a"}}>{results.length} clientes encontrados. Dados ausentes aparecem como não informados.</p></div>
  <div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}>
- <thead><tr style={{textAlign:"left",background:"#f1f5f9"}}>{["Cadastro","Cliente / E-mail","CPF/CNPJ","WhatsApp","Endereço","Produtos adquiridos"].map(h=><th key={h} style={{padding:13,borderBottom:"1px solid #dce4ec"}}>{h}</th>)}</tr></thead>
- <tbody>{results.map(r=><tr key={r.id}>{[r.registered,r.name+"\n"+r.email,r.document,r.phone,r.address,r.products.join(", ")||"Nenhuma compra confirmada"].map((v,i)=><td key={i} style={{padding:13,borderBottom:"1px solid #e4eaf0",verticalAlign:"top",whiteSpace:"pre-line",minWidth:i===4?180:undefined}}>{v||"Não informado"}</td>)}</tr>)}{results.length===0&&<tr><td colSpan={6} style={{padding:20}}>Nenhum cadastro encontrado.</td></tr>}</tbody></table></div>
+ <thead><tr style={{textAlign:"left",background:"#f1f5f9"}}>{["Cadastro","Cliente / E-mail","CPF/CNPJ","WhatsApp","Endereço","Produtos adquiridos","Ação"].map(h=><th key={h} style={{padding:13,borderBottom:"1px solid #dce4ec"}}>{h}</th>)}</tr></thead>
+ <tbody>{results.map(r=><tr key={r.id}>{[r.registered,r.name+"\n"+r.email,r.document,r.phone,r.address,r.products.join(", ")||"Nenhuma compra confirmada"].map((v,i)=><td key={i} style={{padding:13,borderBottom:"1px solid #e4eaf0",verticalAlign:"top",whiteSpace:"pre-line",minWidth:i===4?180:undefined}}>{v||"Não informado"}</td>)}<td style={{padding:13}}><Link href={"/torre/clientes/"+encodeURIComponent(r.id)}>Ver</Link></td></tr>)}{results.length===0&&<tr><td colSpan={7} style={{padding:20}}>Nenhum cadastro encontrado.</td></tr>}</tbody></table></div>
  </>;
 }
