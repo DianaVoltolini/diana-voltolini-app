@@ -4,41 +4,41 @@ import {requireAdmin} from "@/lib/auth/require-admin";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import styles from "./sidebar.module.css";
 
-async function pendingEvents(){
- const db=getSupabaseAdmin();
- const {data,error}=await db.from("fiscal_content_suggestions").select("id").eq("status","pending").limit(1000);
- if(error) throw error;
- return (data??[]).map(row=>"suggestion:"+row.id);
-}
-async function openSuggestions(){
- "use server";
- const {userId}=await requireAdmin();
- const keys=await pendingEvents();
- if(keys.length){
-  const {error}=await getSupabaseAdmin().from("torre_notification_reads").upsert(keys.map(event_key=>({admin_id:userId,event_key})),{onConflict:"admin_id,event_key",ignoreDuplicates:true});
-  if(error) throw error;
+const sources=[
+ {kind:"suggestion",table:"fiscal_content_suggestions",column:"id",label:"Visualize as novas sugestões",href:"/torre/sugestoes"},
+ {kind:"analysis",table:"fiscal_analysis_requests",column:"id",label:"Novas solicitações de Análise Fiscal Individual",href:"/torre/analises-fiscais"},
+ {kind:"complementary",table:"fiscal_analysis_complementary",column:"request_id",label:"Novos formulários complementares recebidos",href:"/torre/analises-fiscais"},
+] as const;
+type Source=typeof sources[number];
+async function unread(source:Source,userId:string){
+ const db=getSupabaseAdmin();const keys:string[]=[];
+ for(let offset=0;;offset+=200){
+  let query=db.from(source.table).select(source.column).order(source.column).range(offset,offset+199);
+  query=source.kind==="suggestion"?query.eq("status","pending"):query.gte("created_at","2026-12-11T13:51:18Z");
+  const {data,error}=await query;if(error)throw error;
+  const batch=(data??[]).map(row=>source.kind+":"+String((row as unknown as Record<string,unknown>)[source.column]));
+  if(batch.length){const {data:reads,error:readError}=await db.from("torre_notification_reads").select("event_key").eq("admin_id",userId).in("event_key",batch);if(readError)throw readError;const seen=new Set((reads??[]).map(row=>row.event_key));keys.push(...batch.filter(key=>!seen.has(key)));}
+  if(batch.length<200)break;
  }
- revalidatePath("/torre","layout");
- redirect("/torre/sugestoes");
+ return keys;
+}
+async function openNotification(formData:FormData){
+ "use server";
+ const {userId}=await requireAdmin();const source=sources.find(item=>item.kind===formData.get("kind"));if(!source)throw Error("Notificação inválida");
+ const keys=await unread(source,userId);
+ for(let i=0;i<keys.length;i+=200){const {error}=await getSupabaseAdmin().from("torre_notification_reads").upsert(keys.slice(i,i+200).map(event_key=>({admin_id:userId,event_key})),{onConflict:"admin_id,event_key",ignoreDuplicates:true});if(error)throw error;}
+ revalidatePath("/torre","layout");redirect(source.href);
 }
 export default async function TorreNotifications(){
  const {userId}=await requireAdmin();
- let total=0,unavailable=false;
- try{
-  const keys=await pendingEvents();
-  if(keys.length){
-   const {data,error}=await getSupabaseAdmin().from("torre_notification_reads").select("event_key").eq("admin_id",userId).in("event_key",keys);
-   if(error) throw error;
-   const read=new Set((data??[]).map(row=>row.event_key));
-   total=keys.filter(key=>!read.has(key)).length;
-  }
- }catch{unavailable=true;}
+ const results=await Promise.all(sources.map(async source=>{try{return {...source,count:(await unread(source,userId)).length,failed:false};}catch{return {...source,count:0,failed:true};}}));
+ const total=results.reduce((sum,item)=>sum+item.count,0);
  return <details className={styles.notifications}>
  <summary aria-label={total?"Notificações: "+total+" não lidas":"Notificações"} className={styles.bell}>
  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
  {total>0&&<span className={styles.notificationCount}>{total>99?"99+":total}</span>}</summary>
  <div className={styles.notificationPanel}><strong>Notificações</strong>
- {total>0&&<form action={openSuggestions}><button type="submit" className={styles.notificationLink} style={{background:"transparent",borderLeft:0,borderRight:0,borderBottom:0,width:"100%",textAlign:"left",cursor:"pointer"}}><span>Visualize as novas sugestões</span><small>{total} {total===1?"nova sugestão":"novas sugestões"}</small></button></form>}
- {unavailable?<p>Não foi possível consultar as notificações.</p>:!total&&<p>Nenhuma nova notificação.</p>}
+ {results.filter(item=>item.count>0).map(item=><form key={item.kind} action={openNotification}><input type="hidden" name="kind" value={item.kind}/><button type="submit" className={styles.notificationLink} style={{background:"transparent",borderLeft:0,borderRight:0,borderBottom:0,width:"100%",textAlign:"left",cursor:"pointer"}}><span>{item.label}</span><small>{item.count} {item.count===1?"nova ocorrência":"novas ocorrências"}</small></button></form>)}
+ {results.some(item=>item.failed)?<p>Não foi possível consultar todas as notificações.</p>:!total&&<p>Nenhuma nova notificação.</p>}
  </div></details>;
 }
