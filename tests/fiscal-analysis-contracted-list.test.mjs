@@ -28,3 +28,7 @@ test("card inteiro é navegável para o histórico e segue o visual de compras",
 test("consulta com falha mostra erro em vez de afirmar que não há compras",()=>{
  assert.match(list,/error\?<p className=\{styles\.error\}/);
 });
+
+test("listagem consulta prazo contratado do serviço",()=>{
+ assert.match(list,/purchasedServiceAccess\(o,a\)/);
+});
