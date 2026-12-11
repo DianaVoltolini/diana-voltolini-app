@@ -8,13 +8,18 @@ const sources=[
  {kind:"suggestion",table:"fiscal_content_suggestions",column:"id",label:"Visualize as novas sugestões",href:"/torre/sugestoes"},
  {kind:"analysis",table:"fiscal_analysis_requests",column:"id",label:"Novas solicitações de Análise Fiscal Individual",href:"/torre/analises-fiscais"},
  {kind:"complementary",table:"fiscal_analysis_complementary",column:"request_id",label:"Novos formulários complementares recebidos",href:"/torre/analises-fiscais"},
+ {kind:"payment",table:"orders",column:"id",label:"Pagamentos confirmados",href:"/torre/financeiro?status=paid"},
+ {kind:"diagnostic",table:"diagnostics",column:"id",label:"Novos diagnósticos contratados",href:"/torre/diagnosticos"},
 ] as const;
 type Source=typeof sources[number];
 async function unread(source:Source,userId:string){
  const db=getSupabaseAdmin();const keys:string[]=[];
  for(let offset=0;;offset+=200){
-  let query=db.from(source.table).select(source.column).order(source.column).range(offset,offset+199);
-  query=source.kind==="suggestion"?query.eq("status","pending"):query.gte("created_at","2026-12-11T13:51:18Z");
+  let query=db.from(source.table).select(source.kind==="diagnostic"?"id,orders!inner(status,paid_at)":source.column).order(source.column).range(offset,offset+199);
+  if(source.kind==="suggestion") query=query.eq("status","pending");
+  else if(source.kind==="payment") query=query.eq("status","paid").gte("paid_at","2026-12-11T13:51:18Z");
+  else if(source.kind==="diagnostic") query=query.eq("orders.status","paid").gte("orders.paid_at","2026-12-11T13:51:18Z").neq("status","cancelled");
+  else query=query.gte("created_at","2026-12-11T13:51:18Z");
   const {data,error}=await query;if(error)throw error;
   const batch=(data??[]).map(row=>source.kind+":"+String((row as unknown as Record<string,unknown>)[source.column]));
   if(batch.length){const {data:reads,error:readError}=await db.from("torre_notification_reads").select("event_key").eq("admin_id",userId).in("event_key",batch);if(readError)throw readError;const seen=new Set((reads??[]).map(row=>row.event_key));keys.push(...batch.filter(key=>!seen.has(key)));}
