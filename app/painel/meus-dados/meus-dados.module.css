@@ -5,3 +5,6 @@
 
 /* Meus Dados: leitura em cartões, sem rolagem horizontal no celular. */
 @media(max-width:650px){.container{gap:15px}.panel{padding:20px 16px;gap:17px}.panel h2{font-size:23px!important}.sectionHeader{gap:8px}.locked{font-size:10px!important}.tableWrap{overflow:visible}.table{min-width:0;display:block}.table thead{display:none}.table tbody{display:grid;gap:12px}.table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:15px;border:1px solid #e3e9ef;border-radius:10px}.table td{display:grid;gap:4px;padding:0!important;border:0!important;min-width:0;overflow-wrap:anywhere;font-size:13px}.table td:first-child{grid-column:1/-1}.table td:nth-child(2)::before{content:"Compra";font-size:10px;color:#738397;font-weight:750}.table td:nth-child(3)::before{content:"Valor";font-size:10px;color:#738397;font-weight:750}.table td:nth-child(4){grid-column:1/-1}.table td:nth-child(4)::before{content:"Status";font-size:10px;color:#738397;font-weight:750}.table td:nth-child(4) span{justify-self:start}}
+
+/* Harmonização institucional da Área do Cliente. */
+.page{background:#eef1f5}.panel{border-top:3px solid #b69a58;box-shadow:0 3px 12px rgba(16,34,56,.05)}.panel:first-child,.panel:nth-child(2),.panel:nth-child(3){border-top-color:#b69a58}.table th{background:#102238;color:#fff}.table tbody tr:hover{background:#f3f5f8}
