@@ -268,8 +268,8 @@ export async function saveEncounterAccessLink(form: FormData) {
   }
 
   const db = getSupabaseAdmin();
-  const { data: product, error: lookupError } = await db.from("products")
-    .select("id").eq("id", id).like("code", "ENC-%").maybeSingle();
+  const { data: product, error: lookupError } = await db.from("commerce_v2_products")
+    .select("id").eq("sales_product_id", id).eq("product_type","online_event").maybeSingle();
   if (lookupError || !product) redirect(route + "?erro=salvar_link_encontro#links-encontros");
 
   const { error } = link
