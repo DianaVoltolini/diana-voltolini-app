@@ -13,7 +13,7 @@ test("menu só aparece para quem possui serviço pago",()=>{
 test("listagem mostra apenas contratações pagas do usuário logado",()=>{
  assert.match(list,/auth\.auth\.getClaims\(\)/);
  assert.match(list,/\.eq\("user_id",userId\)\.not\("paid_at","is",null\)/);
- assert.match(list,/if\(!error&&!analyses\?\.length\)redirect\("\/painel\/minhas-compras"\)/);
+ assert.match(list,/if\(!error&&!active\.length\)redirect\("\/painel\/minhas-compras"\)/);
  assert.doesNotMatch(list,/loadPendingAnalyses|claimPaidFiscalAnalyses|customer_email|payment_url/);
 });
 test("card inteiro é navegável para o histórico e segue o visual de compras",()=>{
