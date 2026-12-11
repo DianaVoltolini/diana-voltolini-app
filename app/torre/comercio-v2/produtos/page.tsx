@@ -32,7 +32,7 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
     db.from("commerce_v2_product_materials").select("product_id,material_id,release_mode,release_date").limit(5000),
     db.from("commerce_v2_materials").select("id,title,available_to_student").eq("is_archived",false).limit(5000),
     db.from("commerce_v2_material_product_eligibility").select("product_id,material_id").limit(5000),
-    db.from("products").select("id,code,name").like("code","ENC-%").order("name").limit(500),
+    db.from("commerce_v2_products").select("id:sales_product_id,code,name").eq("product_type","online_event").not("sales_product_id","is",null).order("name").limit(500),
     db.from("encounter_access_links").select("product_id,url").limit(500),
   ]);
   const products=(p.data??[]) as Product[],assignments=(a.data??[]) as Assignment[];

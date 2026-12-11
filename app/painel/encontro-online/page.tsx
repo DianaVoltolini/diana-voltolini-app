@@ -31,8 +31,11 @@ export default async function EncounterPage({searchParams}:Props){
   if(authError||!verified.user?.id) redirect("/login?retorno=%2Fpainel%2Fencontro-online");
   const uid=verified.user.id;
   const db=getSupabaseAdmin();
-  const {data:products,error:productError}=await db.from("products")
-    .select("id,code,name,checkout_description").like("code","ENC-%");
+  const {data:linked,error:linkError}=await db.from("commerce_v2_products").select("sales_product_id").eq("product_type","online_event").not("sales_product_id","is",null);
+  if(linkError) throw new Error("Não foi possível consultar os vínculos comerciais dos encontros.");
+  const linkedIds=(linked??[]).map(p=>p.sales_product_id);
+  const {data:products,error:productError}=linkedIds.length?await db.from("products")
+    .select("id,code,name,checkout_description").in("id",linkedIds):{data:[],error:null};
   if(productError) throw new Error("Não foi possível consultar o catálogo de encontros.");
   const catalog=(products??[]) as Product[];
   const ids=catalog.map(p=>p.id);
