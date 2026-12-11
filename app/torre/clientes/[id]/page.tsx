@@ -1,0 +1,29 @@
+import Link from "next/link";
+import {notFound} from "next/navigation";
+import {requireAdmin} from "@/lib/auth/require-admin";
+import {getSupabaseAdmin} from "@/lib/supabase/admin";
+import {loadAdminProducts} from "@/lib/torre/admin-data";
+import styles from "../../painel.module.css";
+export const dynamic="force-dynamic";
+const date=(v:string|null)=>v?new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo"}).format(new Date(v)):"—";
+export default async function Page({params}:{params:Promise<{id:string}>}){
+ await requireAdmin();
+ const {id}=await params;
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))notFound();
+ const db=getSupabaseAdmin();
+ const profile=await db.from("profiles").select("id,full_name,email,created_at").eq("id",id).maybeSingle();
+ if(profile.error)throw Error(profile.error.message);
+ const orders=[];
+ for(let offset=0;;offset+=200){
+ const q=db.from("orders").select("id,user_id,customer_name,customer_email,customer_document,customer_phone,product_id,status,amount_cents,currency,created_at,paid_at").order("created_at",{ascending:false}).order("id").range(offset,offset+199);
+ const {data,error}=await (profile.data?q.eq("user_id",id):q.eq("id",id).is("user_id",null));
+ if(error)throw Error(error.message);
+ orders.push(...(data??[]));if((data??[]).length<200)break;
+ }
+ if(!profile.data&&!orders.length)notFound();
+ const latest=orders[0],products=await loadAdminProducts(),names=new Map(products.map(p=>[p.id,p.name]));
+ const paid=orders.filter(o=>o.status==="paid");
+ const total=paid.filter(o=>o.currency==="BRL").reduce((s,o)=>s+o.amount_cents,0);
+ const money=(v:number,currency:string)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency}).format(v/100);
+ return <main className={styles.page}><section className={styles.content}><div className="container"><header className={styles.pageHeader}><div><Link href="/torre/clientes">Voltar aos clientes</Link><h1>{profile.data?.full_name||latest?.customer_name||"Cliente"}</h1><p>{profile.data?"Conta vinculada":"Compra sem conta vinculada"}</p></div></header><section className={styles.diagnosticsSection}><h2>Dados cadastrais</h2><p>E-mail: {profile.data?.email||latest?.customer_email||"Não informado"}</p><p>CPF/CNPJ: {latest?.customer_document||"Não informado"}</p><p>Telefone: {latest?.customer_phone||"Não informado"}</p><p>Cadastro: {date(profile.data?.created_at||latest?.created_at||null)}</p></section><section className={styles.diagnosticsSection}><h2>Compras e pagamentos</h2><p>{orders.length} pedidos · {paid.length} pagos · Total confirmado em reais: {money(total,"BRL")}</p><div style={{overflowX:"auto"}}><table className={styles.table}><thead><tr><th>Pedido</th><th>Produto</th><th>Data</th><th>Situação</th><th>Valor</th><th>Pagamento</th></tr></thead><tbody>{orders.map(o=><tr key={o.id}><td>{o.id}</td><td>{names.get(o.product_id)||"Produto não identificado"}</td><td>{date(o.created_at)}</td><td>{o.status==="paid"?"Pago":o.status==="pending"?"Pendente":o.status==="cancelled"?"Cancelado":o.status}</td><td>{money(o.amount_cents,o.currency)}</td><td>{date(o.paid_at)}</td></tr>)}</tbody></table></div>{!orders.length&&<p>Nenhuma compra registrada.</p>}</section></div></section></main>;
+}
