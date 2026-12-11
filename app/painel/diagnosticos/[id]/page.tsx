@@ -800,7 +800,7 @@ export default async function DiagnosticPage({
         ),
     ]);
 
-  let order: {
+  let productOrder: {
     product_id:
       string;
   } | null =
@@ -828,7 +828,7 @@ export default async function DiagnosticPage({
         )
         .maybeSingle();
 
-    order =
+    productOrder =
       orderData;
   }
 
@@ -836,7 +836,7 @@ export default async function DiagnosticPage({
     "Diagnóstico Expresso IBS/CBS";
 
   if (
-    order?.product_id
+    productOrder?.product_id
   ) {
     const {
       data:
@@ -851,7 +851,7 @@ export default async function DiagnosticPage({
         )
         .eq(
           "id",
-          order.product_id,
+          productOrder.product_id,
         )
         .maybeSingle();
 
