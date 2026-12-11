@@ -56,3 +56,17 @@
 .purchaseLinks,.mobilePurchaseLinks{border:0}
 .link:focus-visible,.subLink:focus-visible,.logout:focus-visible,.siteLink:focus-visible{outline:2px solid #927126;outline-offset:3px}
 @media(max-width:900px){.topbar{gap:12px}.brand img{max-height:58px}.mobileTopMenu nav{background:#f6f3eb;border-color:#e8e4dc}.mobileTopMenu nav a,.mobileTopMenu nav button,.mobileTopMenu nav .mobilePurchaseLinks a{color:#102033}.mobileTopMenu nav a:hover,.mobileTopMenu nav button:hover{background:#e9e2d4;color:#102033}.mobileTopMenu nav form{border:0}}
+
+/* Menu compacto, sem divisórias decorativas. */
+.sidebar{background:#fff;border-right:1px solid #eeeae3}
+.navigation{padding:26px 16px}
+.intro{margin:0 12px 16px;color:#8a6a0a;letter-spacing:.09em}
+.link{padding:10px 12px;border-radius:6px;font-weight:650}
+.link small{margin-top:2px;font-size:11px;font-weight:400}
+.purchaseGroup,.otherGroup{margin-top:8px;padding:0;border:0}
+.purchaseLinks{margin:2px 0 4px 10px;padding-left:12px;border:0;gap:1px}
+.subLink{padding:8px 10px;font-weight:500;font-size:13px;color:#536377;border-radius:6px}
+.link[aria-current="page"],.subLink[aria-current="page"]{background:#f5f0e5;color:#79590c;font-weight:750;box-shadow:none}
+.link:hover,.subLink:hover{background:#f8f5ef}
+.brand img{width:210px;max-height:70px;object-fit:contain;background:transparent}
+@media(max-width:900px){.brand img{width:155px;max-height:58px}.mobileTopMenu nav{background:#fff}.mobilePurchaseLinks{border:0}.mobileTopMenu nav a:hover{background:#f5f0e5}}
