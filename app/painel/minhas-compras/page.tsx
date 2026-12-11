@@ -11,17 +11,19 @@ export const dynamic="force-dynamic";
 type PurchaseItem={name:string;desc:string;status:string;href:string|null;cta?:string;reference?:string;category?:string};
 export default async function Purchases(){const client=await createClient();const {data}=await client.auth.getClaims();const userId=typeof data?.claims?.sub==="string"?data.claims.sub:null;if(!userId)redirect("/login");
  const db=getSupabaseAdmin();
- const {data:ebookLinks,error:linksError}=await db.from("commerce_v2_products").select("sales_product_id").eq("product_type","ebook").not("sales_product_id","is",null);
+ const {data:ebookLinks,error:linksError}=await db.from("commerce_v2_products").select("sales_product_id,product_type").in("product_type",["ebook","online_event"]).not("sales_product_id","is",null);
  if(linksError)throw linksError;
- const ebookIds=(ebookLinks??[]).map(row=>row.sales_product_id);
- const [{data:diagnostics},{data:orders},{data:products},{data:subscription},access,{data:analyses,error:analysesError}]=await Promise.all([db.from("diagnostics").select("id,code,status").eq("user_id",userId).order("created_at",{ascending:false}).limit(1),db.from("orders").select("id,product_id,paid_at,created_at,access_days").eq("user_id",userId).eq("status","paid").order("paid_at",{ascending:false}).limit(200),db.from("products").select("id,code,name").or(ebookIds.length?"id.in.("+ebookIds.join(",")+"),code.eq.ENC-RT-2027-001":"code.eq.ENC-RT-2027-001"),db.from("fiscal_subscriptions").select("id,status").eq("user_id",userId).limit(1),getFiscalAccess(userId),db.from("fiscal_analysis_requests").select("id,protocol,status,paid_at").eq("user_id",userId).not("paid_at","is",null).order("paid_at",{ascending:false}).limit(100)]);
+ const ebookIds=(ebookLinks??[]).filter(row=>row.product_type==="ebook").map(row=>row.sales_product_id);
+ const encounterIds=(ebookLinks??[]).filter(row=>row.product_type==="online_event").map(row=>row.sales_product_id);
+ const digitalIds=[...ebookIds,...encounterIds];
+ const [{data:diagnostics},{data:orders},{data:products},{data:subscription},access,{data:analyses,error:analysesError}]=await Promise.all([db.from("diagnostics").select("id,code,status").eq("user_id",userId).order("created_at",{ascending:false}).limit(1),db.from("orders").select("id,product_id,paid_at,created_at,access_days").eq("user_id",userId).eq("status","paid").order("paid_at",{ascending:false}).limit(200),digitalIds.length?db.from("products").select("id,code,name").in("id",digitalIds):Promise.resolve({data:[],error:null}),db.from("fiscal_subscriptions").select("id,status").eq("user_id",userId).limit(1),getFiscalAccess(userId),db.from("fiscal_analysis_requests").select("id,protocol,status,paid_at").eq("user_id",userId).not("paid_at","is",null).order("paid_at",{ascending:false}).limit(100)]);
 
  const purchased=(id:string|undefined)=>Boolean(id&&orders?.some(o=>o.product_id===id&&o.paid_at));
  const ebookItems:PurchaseItem[]=(products??[]).filter(p=>ebookIds.includes(p.id)&&purchased(p.id)).flatMap(p=>(orders??[]).filter(o=>o.product_id===p.id&&o.paid_at).map(o=>{
   const {active,until}=purchasedAccess(o);
   return {name:p.name,reference:o.id.slice(0,8),desc:active?(until?"Acesso até "+ebookAccessDateLabel(until)+".":"Acesso sem expiração."):"O período de acesso ao material foi encerrado.",status:active?"Disponível":"Acesso encerrado",href:active?"/painel/ebooks#"+(p.code==="EBOOK-IBSCBS-001"?"ibs-cbs-na-pratica":"ebook-"+p.id):null,cta:"Acessar e-book"};
  }));
- const encounter=products?.find(p=>p.code==="ENC-RT-2027-001");
+ const encounters=new Map((products??[]).filter(p=>encounterIds.includes(p.id)).map(p=>[p.id,p]));
  const analysisLabel:Record<string,string>={paid:"Pagamento confirmado",in_progress:"Em análise",awaiting_client:"Aguardando informações",completed:"Concluída",cancelled:"Cancelada"};
  const analysisItems=(analyses??[]).map(item=>({
   name:"Análise Fiscal Individual",
@@ -35,7 +37,7 @@ export default async function Purchases(){const client=await createClient();cons
  const dx=diagnostics?.[0];const items:PurchaseItem[]=[
  ...analysisItems,
  ...(dx?[{name:"Diagnóstico Expresso IBS/CBS",desc:"Consulte o andamento da análise, documentos e resultado.",status:dx.status==="completed"?"Concluído":"Em acompanhamento",href:"/painel/diagnosticos"}]:[]),
- ...(orders??[]).filter(o=>o.product_id===encounter?.id&&o.paid_at).map(o=>{const {active,until}=purchasedAccess(o);return {name:encounter!.name,reference:o.id.slice(0,8),desc:active?(until?"Acesso até "+ebookAccessDateLabel(until)+".":"Acesso sem expiração."):"O período de acesso ao encontro foi encerrado.",status:active?"Inscrição confirmada":"Acesso encerrado",href:active?"/painel/encontro-online":null};}),
+ ...(orders??[]).filter(o=>encounters.has(o.product_id)&&o.paid_at).map(o=>{const {active,until}=purchasedAccess(o);return {name:encounters.get(o.product_id)!.name,reference:o.id.slice(0,8),desc:active?(until?"Acesso até "+ebookAccessDateLabel(until)+".":"Acesso sem expiração."):"O período de acesso ao encontro foi encerrado.",status:active?"Inscrição confirmada":"Acesso encerrado",href:active?"/painel/encontro-online":null};}),
  ...ebookItems,
  ...(Boolean(subscription?.length)||access.allowed?[{name:"Fiscal na Prática",desc:"Consulte as entregas da assinatura e as informações de renovação.",status:access.allowed?"Assinatura ativa":"Acompanhar assinatura",href:"/painel/minha-assinatura",cta:"Abrir minha assinatura"}]:[])
  ];

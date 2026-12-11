@@ -21,7 +21,12 @@ test("e-books: cards por compra independente, sem conteúdo do encontro",()=>{
  assert.match(ebook,/\.in\("id",ebookIds\)/);
  assert.doesNotMatch(ebook,/\.like\("code","EBOOK-%"\)/);
  const purchases=read("app/painel/minhas-compras/page.tsx");
- assert.match(purchases,/\.eq\("product_type","ebook"\)/);
+ assert.match(purchases,/\.in\("product_type",\["ebook","online_event"\]\)/);
+ assert.match(purchases,/row\.product_type==="ebook"/);
+ assert.match(purchases,/row\.product_type==="online_event"/);
+ assert.match(purchases,/encounters\.has\(o\.product_id\)&&o\.paid_at/);
+ assert.match(purchases,/href:active\?"\/painel\/encontro-online":null/);
+ assert.doesNotMatch(purchases,/ENC-RT-2027-001/);
  assert.match(purchases,/ebookIds\.includes\(p\.id\)/);
  assert.doesNotMatch(purchases,/startsWith\("EBOOK-"\)/);
  assert.match(ebook,/ownedBooks\.map/);
