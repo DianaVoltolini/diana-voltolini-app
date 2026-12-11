@@ -11,7 +11,7 @@ export default function TorreSidebar(){
  const navigation=<nav className={styles.links} aria-label="Navegação administrativa">
  <p className={styles.kicker}>ADMINISTRAÇÃO</p>{admin.map(([url,label])=>item(url,label))}
  <div className={styles.group}><span className={styles.groupLabel}>SERVIÇOS</span>{services.map(([url,label])=>item(url,label))}</div>
- <div className={styles.group}><span className={styles.groupLabel}>MARKETING</span>{item("/torre/leads","Leads")}{item("/torre/conteudos","Blog")}{item("/torre/sugestoes","Sugestões de conteúdo")}{item("/torre/ctas","CTAs do Blog")}{item("/torre/modelos-email","Modelos de E-mail")}{item(campaignResults,"Resultados das campanhas")}{item("/torre/gerador-ebooks","Gerador de E-books")}</div>
+ <div className={styles.group}><span className={styles.groupLabel}>MARKETING</span>{item("/torre/leads","Leads")}{item("/torre/conteudos","Blog")}{item("/torre/sugestoes","Sugestões de conteúdo")}{item("/torre/ctas","CTAs do Blog")}{item("/torre/modelos-email","Modelos de E-mail")}{item("/torre/marketing/campanhas","Campanhas de e-mail")}{item(campaignResults,"Resultados das campanhas")}{item("/torre/gerador-ebooks","Gerador de E-books")}</div>
  <div className={styles.group}><span className={styles.groupLabel}>Biblioteca</span>
   {item("/torre/biblioteca/materiais","Meus Materiais")}
   {item("/torre/comercio-v2/produtos","Meus Produtos")}
