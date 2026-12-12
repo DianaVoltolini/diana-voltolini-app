@@ -68,7 +68,8 @@ export default async function Page({params}:{params:Promise<{id:string}>}){
  return {id:o.id,product:names.get(o.product_id)||"Produto não identificado",status:!profile.data?"Sem conta vinculada":!o.paid_at?"Pagamento sem data":right.active?"Prazo vigente":"Prazo encerrado",until:right.until?.toISOString()??(right.active?"Sem expiração":null)};
  });
  const fiscalResult=profile.data?await getFiscalAccess(id).then(value=>({value,error:false})).catch(()=>({value:null,error:true})):{value:null,error:false};
- if(fiscalResult.value?.subscriptionId){const v=fiscalResult.value;accessRows.push({id:v.subscriptionId,product:"Fiscal na Prática",status:v.allowed?(v.grace?"Em carência":"Acesso vigente"):"Acesso encerrado",until:v.paidUntil});}
+ const v=fiscalResult.value;
+ if(v?.subscriptionId){accessRows.push({id:v.subscriptionId,product:"Fiscal na Prática",status:v.allowed?(v.grace?"Em carência":"Acesso vigente"):"Acesso encerrado",until:v.paidUntil});}
  const materialResults=await Promise.all(paid.filter(o=>profile.data&&digitalIds.has(o.product_id)).map(o=>getStudentMaterialsForOrder(o).then(items=>({rows:items.map(m=>({id:o.id+":"+m.id,product:names.get(o.product_id)||"Produto não identificado",material:m.title,status:m.isReleased?"Liberado":"Não liberado",release:m.releaseDate,until:m.expiresAt?.toISOString()??null})),error:false})).catch(()=>({rows:[],error:true}))));
  const materialRights={rows:materialResults.flatMap(r=>r.rows),error:digitalCatalog.error||materialResults.some(r=>r.error)};
  const paymentMoney=(v:unknown)=>typeof v==="number"?money(v,"BRL"):"—";
