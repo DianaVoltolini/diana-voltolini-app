@@ -1,4 +1,4 @@
-.page{min-height:calc(100vh - 84px);background:#f4f6f8;padding:34px clamp(18px,3.2vw,48px) 72px;color:#102033}
+.page{min-height:calc(100vh - 84px);background:var(--dv-soft);padding:34px clamp(18px,3.2vw,48px) 72px;color:#102033}
 .container{max-width:1160px;margin:0 auto}
 .head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:24px}
 .eyebrow{font-size:11px;letter-spacing:.13em;font-weight:800;color:#98700e;margin:0 0 9px}

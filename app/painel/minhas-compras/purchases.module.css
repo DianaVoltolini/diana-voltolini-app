@@ -1,4 +1,4 @@
-.page{min-height:calc(100vh - 84px);background:#f4f6f8;padding:35px clamp(18px,3.2vw,48px) 72px;color:#102033}
+.page{min-height:calc(100vh - 84px);background:var(--dv-soft);padding:35px clamp(18px,3.2vw,48px) 72px;color:#102033}
 .container{max-width:1160px;margin:0 auto}
 .eyebrow{font-size:11px;color:#99710d;font-weight:800;letter-spacing:.13em;margin:0 0 10px}
 .title{font:700 clamp(28px,3vw,36px)/1.2 Georgia,serif;margin:0 0 8px;letter-spacing:-.02em}
@@ -30,7 +30,7 @@
 
 
 /* Cartões institucionais, sem alteração dos dados ou ações. */
-.page{background:#eef1f5}
+.page{background:var(--dv-soft)}
 .card{border-top:3px solid #b69a58;box-shadow:0 3px 12px rgba(16,34,56,.05)}
 .tag{color:#79590c}
 .footer a,.cardAction{display:inline-flex;align-items:center;background:#102238;color:#fff;border-radius:8px;padding:10px 14px}

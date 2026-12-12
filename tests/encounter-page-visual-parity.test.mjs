@@ -6,12 +6,15 @@ const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const page=read("app/painel/encontro-online/page.tsx");
 const css=read("app/painel/encontro-online/encounter-page.module.css");
 const shared=read("app/painel/product-page.module.css");
+const shell=read("app/painel/customer-sidebar.module.css");
 const ebook=read("app/painel/ebooks/page.tsx");
 
 test("encontro usa o mesmo cabeçalho e fundo dos produtos do cliente",()=>{
  assert.match(page,/import ProductPage from "\.\.\/product-page"/);
  assert.match(page,/<ProductPage title="Meus Encontros Online"/);
- assert.match(shared,/background:#f4f6f8/);
+ assert.match(shared,/\.page\{[^}]*background:\s*var\(--dv-soft\)/);
+ assert.match(shell,/--dv-soft:\s*#FAF8F3\b/i);
+ assert.match(shell,/\.shell\{[^}]*background:\s*var\(--dv-soft\)/);
  assert.doesNotMatch(page,/\.\.\/outros-produtos\/page\.module\.css/);
 });
 test("cards seguem cores, borda dourada, tipografia e botões do e-book",()=>{
