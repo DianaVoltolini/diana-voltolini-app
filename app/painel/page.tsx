@@ -8,11 +8,21 @@ import { purchasedAccess, ebookAccessDateLabel, bestPurchasedOrder } from "@/lib
 import { EBOOK_PRODUCT_CODE, getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
 import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 import styles from "./dashboard.module.css";
+import CustomerIcon, {type CustomerIconName} from "./customer-icon";
 
 export const metadata: Metadata = { title: "Minha Área | Diana Voltolini" };
 export const dynamic = "force-dynamic";
 
+const categoryPresentation = {
+  subscription: {label: "Minha assinatura", icon: "star"},
+  encounter: {label: "Encontro online", icon: "calendar"},
+  ebook: {label: "E-book digital", icon: "book"},
+  analysis: {label: "Atendimento individual", icon: "document"},
+  diagnostic: {label: "Diagnóstico fiscal", icon: "diagnostic"},
+} satisfies Record<string, {label: string; icon: CustomerIconName}>;
+
 type PurchaseCard = {
+  category: keyof typeof categoryPresentation;
   title: string;
   status: string;
   tone?: "attention" | "neutral";
@@ -61,6 +71,7 @@ async function getPurchasedEbookCards(userId: string): Promise<PurchaseCard[]> {
 
     return {
       id: product.id,
+      category: "ebook",
       title: isIbsCbs ? "IBS e CBS na Prática" : product.name,
       status: downloadHref ? "Disponível" : "Aguardando liberação",
       tone: downloadHref ? undefined : "neutral",
@@ -107,6 +118,7 @@ export default async function PainelPage() {
 
   if (fiscal.subscriptionId && fiscal.allowed) {
     cards.push({
+      category: "subscription",
       title: "Fiscal na Prática",
       status: fiscal.grace ? "Em carência" : fiscal.cancellationRequested ? "Renovação desativada" : "Assinatura ativa",
       tone: fiscal.grace || renewalOpen ? "attention" : fiscal.cancellationRequested ? "neutral" : undefined,
@@ -118,6 +130,7 @@ export default async function PainelPage() {
 
   if (diagnostic) {
     cards.push({
+      category: "diagnostic",
       title: "Diagnóstico Expresso IBS/CBS",
       status: pendingDiagnostics.length ? "Aguardando sua ação" : diagnostic.status === "completed" ? "Concluído" : "Em acompanhamento",
       tone: pendingDiagnostics.length ? "attention" : undefined,
@@ -129,6 +142,7 @@ export default async function PainelPage() {
 
   if (analysis) {
     cards.push({
+      category: "analysis",
       title: "Análise Fiscal Individual",
       status: pendingAnalyses.length ? "Aguardando suas informações" : analysis.status === "completed" ? "Concluída" :
         analysis.status === "cancelled" ? "Cancelada" : analysis.status === "in_progress" ? "Em análise" : "Pagamento confirmado",
@@ -141,6 +155,7 @@ export default async function PainelPage() {
 
   if (ebook.hasEncounterOrder) {
     cards.push({
+      category: "encounter",
       title: "Reforma Tributária na Prática",
       status: "Inscrição confirmada",
       detail: "Encontro ao vivo pelo Google Meet",
@@ -154,6 +169,7 @@ export default async function PainelPage() {
 
   if (fiscal.subscriptionId && !fiscal.allowed) {
     cards.push({
+      category: "subscription",
       title: "Fiscal na Prática",
       status: fiscal.cancellationRequested ? "Assinatura encerrada" : "Assinatura vencida",
       tone: fiscal.cancellationRequested ? "neutral" : "attention",
@@ -164,13 +180,17 @@ export default async function PainelPage() {
     });
   }
 
-  const isService = (card: PurchaseCard) => card.href.startsWith("/painel/diagnosticos/") || card.href.startsWith("/painel/analises-fiscais/");
-  const groups = [{title:"Minha assinatura",items:cards.filter(c=>c.title==="Fiscal na Prática")},{title:"Meus materiais e encontros",items:cards.filter(c=>c.title!=="Fiscal na Prática"&&!isService(c))},{title:"Meus atendimentos",items:cards.filter(isService)}];
+  // Ordering is presentation only: keep all purchased cards and their existing actions.
+  const categoryOrder = Object.keys(categoryPresentation);
+  const orderedCards = [...cards].sort((a,b) => categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category));
   return <main className={styles.page}>
     <div className={styles.container}>
-      <header className={styles.welcome}><span className={styles.kicker}>SEU ESPAÇO DE CONHECIMENTO</span><h1>Olá, {name}.</h1><p>Acesse seus produtos, serviços e conteúdos exclusivos.</p></header>
+      <header className={styles.welcome}>
+        <div><span className={styles.kicker}>SEU ESPAÇO DE CONHECIMENTO</span><h1>Olá, {name}.</h1><p>Acesse seus produtos, serviços e conteúdos exclusivos.</p></div>
+        <span className={styles.accountTag}><CustomerIcon name="shield"/>Área exclusiva do cliente</span>
+      </header>
       <section className={styles.section} id="meus-acessos" aria-labelledby="minhas-compras">
-        <div className={styles.sectionTop}><h2 id="minhas-compras">Seus acessos</h2><Link className={styles.sectionLink} href="/painel/minhas-compras">Histórico de compras →</Link></div>
+        <div className={styles.sectionTop}><h2 id="minhas-compras">Seus acessos</h2><Link className={styles.sectionLink} href="/painel/minhas-compras">Histórico de compras <CustomerIcon name="arrow"/></Link></div>
         {pendingDiagnostics.length > 0 && diagnostic && <div className={styles.attention}>
           <strong>Diagnóstico aguardando sua ação</strong>
           <Link href={"/painel/diagnosticos/" + diagnostic.id}>Ver próximos passos →</Link>
@@ -183,26 +203,35 @@ export default async function PainelPage() {
           <strong>Fiscal na Prática próximo do vencimento</strong>
           <Link href="/painel/minha-assinatura#renovacao">Ver opções de renovação →</Link>
         </div>}
-        {groups.filter(group=>group.items.length).map(group=><section key={group.title} className={styles.accessGroup}><h3 className={styles.groupTitle}>{group.title}</h3><div className={styles.cards}>
-          {group.items.map(card => <article key={card.id ?? card.title} className={card.href === "/painel/assinatura" ? styles.card + " " + styles.subscriptionCard : styles.card}>
-            <div className={styles.cardTop}><span className={styles.categoryMark} aria-hidden="true">{isService(card)?"§":card.href==="/painel/encontro-online"?"21 JAN":card.title==="Fiscal na Prática"?"FP":"PDF"}</span>
+        {orderedCards.length > 0 && <div className={styles.cards}>
+          {orderedCards.map(card => <article key={card.id ?? card.title} className={card.href === "/painel/assinatura" ? styles.card + " " + styles.subscriptionCard : styles.card}>
+            <div className={styles.cardTop}>
+              <span className={styles.category}><span className={styles.categoryMark}><CustomerIcon name={categoryPresentation[card.category].icon}/></span>{categoryPresentation[card.category].label}</span>
               <span className={card.tone ? styles[card.tone + "Chip"] : styles.chip}>{card.status}</span>
             </div>
             <h3>{card.title}</h3>
             {card.detail && <p>{card.detail}</p>}
-            <div className={styles.cardMeta}>{card.date}</div>
-            {card.download
-              ? <a href={card.href}>{card.action} <span aria-hidden="true">↓</span></a>
-              : <Link href={card.href}>{card.action} <span aria-hidden="true">→</span></Link>}
+            {card.date && <p className={styles.cardMeta}>{card.date}</p>}
+            <div className={styles.cardActions}>
+              {card.download
+                ? <a href={card.href}>{card.action} <CustomerIcon name="download"/></a>
+                : <Link href={card.href}>{card.action} <CustomerIcon name="arrow"/></Link>}
+            </div>
           </article>)}
-          </div></section>)}
+        </div>}
           {!cards.length && <div className={styles.empty}>
             <h3>Você ainda não tem compras disponíveis</h3>
             <p>Se você acabou de comprar, acompanhe a confirmação do pagamento.</p>
             <Link href="/painel/minhas-compras">Acompanhar minhas compras →</Link>
           </div>}
       </section>
-      <section className={styles.section} aria-label="Acesso rápido"><h2 className={styles.groupTitle}>Acesso rápido</h2><div className={styles.quick}><Link className={styles.quickCard} href="/painel/meus-dados"><span className={styles.quickIcon}>01</span><div><strong>Meus dados</strong><small>Cadastro e extrato</small></div><b>→</b></Link><Link className={styles.quickCard} href="/painel/minhas-compras"><span className={styles.quickIcon}>02</span><div><strong>Histórico de compras</strong><small>Consulte suas contratações</small></div><b>→</b></Link></div></section>
+      <section className={styles.section} aria-labelledby="acesso-rapido">
+        <div className={styles.sectionTop}><h2 id="acesso-rapido">Acesso rápido</h2></div>
+        <div className={styles.quick}>
+          <Link className={styles.quickCard} href="/painel/meus-dados"><span className={styles.categoryMark}><CustomerIcon name="user"/></span><div><strong>Meus dados</strong><small>Cadastro e extrato</small></div><CustomerIcon name="arrow"/></Link>
+          <Link className={styles.quickCard} href="/painel/minhas-compras"><span className={styles.categoryMark}><CustomerIcon name="bag"/></span><div><strong>Histórico de compras</strong><small>Consulte suas contratações</small></div><CustomerIcon name="arrow"/></Link>
+        </div>
+      </section>
       {!fiscal.allowed && <footer className={styles.resources}>
         <Link href="/painel/outros-produtos">Conhecer outros produtos</Link>
         <a href="https://dianavoltolini.com.br/blog" target="_blank" rel="noopener noreferrer">Acessar o Blog Fiscal ↗</a>

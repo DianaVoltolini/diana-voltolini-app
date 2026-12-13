@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import CustomerSidebar, { CustomerMobileLink } from "./customer-sidebar";
+import CustomerSidebar, { CustomerMobileMenu } from "./customer-sidebar";
 import MaterialUpdatesBell from "./material-updates-bell";
 import {getV2MaterialNoticesForUser} from "@/lib/commerce-v2/material-update-notices";
 import { ensureClientAccess } from "@/lib/supabase/client-access";
@@ -104,18 +104,18 @@ export default async function PainelLayout({
     console.error("[material-update-notices] Leitura indisponível",error);
     return [];
   });
+  const navigationProps = {
+    diagnostics: hasDiagnostics, subscriber: hasSubscription, ebooks: hasEbook,
+    encounters: hasEncounter, hasFiscalHistory, hasFiscalAnalysis, logoutAction: logout,
+  };
   return <div className={styles.shell}>
     <header className={styles.topbar}>
       <a className={styles.brand} href="https://dianavoltolini.com.br" aria-label="Diana Voltolini — voltar ao site"><Image src="/brand/logo-light.png" alt="Diana Voltolini" width={1535} height={538} priority /></a>
       <div className={styles.noticeArea}><MaterialUpdatesBell notices={notices}/></div>
-      <details className={styles.mobileTopMenu}><summary aria-label="Abrir menu de navegação"><span aria-hidden="true">☰</span></summary><nav aria-label="Menu do cliente"><CustomerMobileLink href="/painel" native>Visão Geral</CustomerMobileLink><CustomerMobileLink href="/painel/meus-dados" native>Meus Dados</CustomerMobileLink><CustomerMobileLink href="/painel/minhas-compras" native>Minhas Compras</CustomerMobileLink>{(hasDiagnostics||hasEbook||hasEncounter||hasSubscription||hasFiscalHistory||hasFiscalAnalysis)&&<div className={styles.mobilePurchaseLinks}>{hasDiagnostics&&<CustomerMobileLink href="/painel/diagnosticos" sub>Diagnósticos</CustomerMobileLink>}{hasFiscalAnalysis&&<CustomerMobileLink href="/painel/analises-fiscais" sub>Análises Fiscais</CustomerMobileLink>}{hasEbook&&<CustomerMobileLink href="/painel/ebooks" sub native>E-books</CustomerMobileLink>}{hasEncounter&&<CustomerMobileLink href="/painel/encontro-online" sub native>Encontro Online</CustomerMobileLink>}{(hasSubscription||hasFiscalHistory)&&<CustomerMobileLink href="/painel/minha-assinatura" sub>Minha Assinatura</CustomerMobileLink>}</div>}<CustomerMobileLink href="/painel/outros-produtos" native>Outros Produtos</CustomerMobileLink><form action={logout}><button type="submit">Sair da conta</button></form></nav></details>
-      <div className={styles.headerActions}>
-        <a className={styles.siteLink} href="https://dianavoltolini.com.br" target="_blank" rel="noopener noreferrer">Visitar site ↗</a>
-        <form action={logout}><button className={styles.logout} type="submit">Sair</button></form>
-      </div>
+      <CustomerMobileMenu {...navigationProps}/>
     </header>
     <div className={styles.body}>
-      <CustomerSidebar diagnostics={hasDiagnostics} subscriber={hasSubscription} ebooks={hasEbook} encounters={hasEncounter} hasFiscalHistory={hasFiscalHistory} hasFiscalAnalysis={hasFiscalAnalysis}/>
+      <CustomerSidebar {...navigationProps}/>
       <div className={styles.content}>{children}</div>
     </div>
   </div>;

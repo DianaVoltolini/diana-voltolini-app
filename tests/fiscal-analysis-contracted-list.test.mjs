@@ -8,7 +8,7 @@ const sidebar=read("app/painel/customer-sidebar.tsx");
 const purchases=read("app/painel/minhas-compras/purchases.module.css");
 test("menu só aparece para quem possui serviço pago",()=>{
  assert.match(layout,/\.eq\("user_id",userId\)\.not\("paid_at","is",null\)/);
- assert.match(sidebar,/hasFiscalAnalysis&&item\("\/painel\/analises-fiscais","Análises Fiscais"/);
+ assert.match(sidebar,/hasFiscalAnalysis\s*&&\s*item\("\/painel\/analises-fiscais",\s*"Análises Fiscais"/);
 });
 test("listagem mostra apenas contratações pagas do usuário logado",()=>{
  assert.match(list,/auth\.auth\.getClaims\(\)/);
