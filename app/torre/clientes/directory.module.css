@@ -1,0 +1,11 @@
+.filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-bottom:14px}
+.field{display:block;width:100%;min-width:0;border:1px solid #d6e0e8;border-radius:8px;padding:11px 12px;background:#fff;color:#0d1b2a;font:inherit;box-sizing:border-box}
+.wrapper{container-type:inline-size;border:1px solid #dce4eb;border-radius:10px;min-width:0}
+.wrapper .table{width:100%;min-width:0;table-layout:fixed}
+.wrapper .table th,.wrapper .table td{padding:12px 9px;overflow-wrap:anywhere}
+.wrapper .table th:nth-child(1){width:14%}.wrapper .table th:nth-child(2){width:30%}.wrapper .table th:nth-child(3){width:17%}.wrapper .table th:nth-child(4){width:17%}.wrapper .table th:nth-child(5){width:14%}.wrapper .table th:nth-child(6){width:8%}
+.pagination{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px;color:#0d1b2a}
+.pagination button{border:1px solid #c9a227;border-radius:7px;background:#fff;color:#0d1b2a;padding:8px 12px;font-weight:700}
+.pagination button:disabled{opacity:.45}
+@container (max-width:760px){.wrapper .table thead{display:none}.wrapper .table,.wrapper .table tbody,.wrapper .table tr{display:block}.wrapper .table tr{padding:10px;border-bottom:1px solid #e0e7ed}.wrapper .table td{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px;border:0;padding:6px 4px}.wrapper .table td::before{content:attr(data-label);font-weight:700;color:#536271}.wrapper .table td strong,.wrapper .table td small{grid-column:2}.wrapper .table td[colspan]{display:block}}
+@media(max-width:700px){.filters{grid-template-columns:1fr}}
