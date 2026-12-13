@@ -13,7 +13,7 @@ test("encontro usa o mesmo cabeçalho e fundo dos produtos do cliente",()=>{
  assert.match(page,/import ProductPage from "\.\.\/product-page"/);
  assert.match(page,/<ProductPage title="Meus Encontros Online"/);
  assert.match(shared,/\.page\{[^}]*background:\s*var\(--dv-soft\)/);
- assert.match(shell,/--dv-soft:\s*#FAF8F3\b/i);
+ assert.match(shell,/--dv-soft:\s*#FFFFFF\b/i);
  assert.match(shell,/\.shell\{[^}]*background:\s*var\(--dv-soft\)/);
  assert.doesNotMatch(page,/\.\.\/outros-produtos\/page\.module\.css/);
 });

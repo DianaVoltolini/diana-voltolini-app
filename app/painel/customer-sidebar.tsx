@@ -1,9 +1,22 @@
 "use client";
+
 import Link from "next/link";
 import {usePathname} from "next/navigation";
+import {useRef} from "react";
+import CustomerIcon, {type CustomerIconName} from "./customer-icon";
 import styles from "./customer-sidebar.module.css";
-type Props={diagnostics:boolean;subscriber:boolean;ebooks:boolean;encounters?:boolean;hasFiscalHistory?:boolean;hasFiscalAnalysis?:boolean};
-// Desktop and mobile share the same active-route rules, including nested purchases.
+
+type Props = {
+  diagnostics: boolean;
+  subscriber: boolean;
+  ebooks: boolean;
+  encounters?: boolean;
+  hasFiscalHistory?: boolean;
+  hasFiscalAnalysis?: boolean;
+  logoutAction: () => Promise<void>;
+};
+
+// The same route and entitlement rules are used on desktop and mobile.
 function isCurrentPage(path: string, href: string, sub = false) {
   return path === href || (sub && (
     path.startsWith(href + "/") ||
@@ -11,23 +24,68 @@ function isCurrentPage(path: string, href: string, sub = false) {
   ));
 }
 
-export function CustomerMobileLink({ href, children, sub = false, native = false }: {
-  href: string;
-  children: string;
-  sub?: boolean;
-  native?: boolean;
-}) {
+function CustomerNavigation({
+  diagnostics, subscriber, ebooks, encounters = false, hasFiscalHistory = false,
+  hasFiscalAnalysis = false, logoutAction, mobile = false, onNavigate,
+}: Props & {mobile?: boolean; onNavigate?: () => void}) {
   const path = usePathname();
-  const current = isCurrentPage(path, href, sub) ? "page" : undefined;
-  // Preserve existing mobile navigation behavior (native anchors and Next links).
-  return native
-    ? <a href={href} aria-current={current}>{children}</a>
-    : <Link href={href} aria-current={current}>{children}</Link>;
+  const item = (href: string, label: string, icon: CustomerIconName, sub = false, native = false) => {
+    const props = {className: styles.link, href, "aria-current": isCurrentPage(path, href, sub) ? "page" as const : undefined, onClick: onNavigate};
+    const content = <><CustomerIcon name={icon}/><span>{label}</span></>;
+    // Keep native navigation where it was already used by the mobile menu.
+    return mobile && native ? <a {...props} key={href}>{content}</a> : <Link {...props} key={href}>{content}</Link>;
+  };
+
+  return <>
+    <nav aria-label="Navegação da Área do Cliente">
+      <p className={styles.intro}>Área do Cliente</p>
+      <div className={styles.navGroup}>
+        {item("/painel", "Visão Geral", "layout", false, true)}
+        {item("/painel/meus-dados", "Meus Dados", "user", false, true)}
+        {item("/painel/minhas-compras", "Minhas Compras", "bag", false, true)}
+      </div>
+      {(subscriber || hasFiscalHistory || ebooks || encounters || hasFiscalAnalysis || diagnostics) && <>
+        <p className={styles.intro}>Meus acessos</p>
+        <div className={styles.navGroup}>
+          {(subscriber || hasFiscalHistory) && item("/painel/minha-assinatura", "Minha Assinatura", "star", true)}
+          {ebooks && item("/painel/ebooks", "E-books", "book", true, true)}
+          {encounters && item("/painel/encontro-online", "Encontro Online", "calendar", true, true)}
+          {hasFiscalAnalysis && item("/painel/analises-fiscais", "Análises Fiscais", "document", true)}
+          {diagnostics && item("/painel/diagnosticos", "Diagnósticos", "diagnostic", true)}
+        </div>
+      </>}
+      <p className={styles.intro}>Conheça também</p>
+      <div className={styles.navGroup}>
+        {item("/painel/outros-produtos", "Outros Produtos", "bag", false, true)}
+      </div>
+    </nav>
+    <div className={styles.menuActions}>
+      <a className={styles.link} href="https://dianavoltolini.com.br" target="_blank" rel="noopener noreferrer" onClick={onNavigate}><CustomerIcon name="external"/>Visitar site</a>
+      <form action={logoutAction}><button className={styles.link} type="submit"><CustomerIcon name="exit"/>Sair da conta</button></form>
+    </div>
+    <div className={styles.profileCaption}><strong>Conhecimento Fiscal na Prática</strong>Seu acesso, com segurança e clareza.</div>
+  </>;
 }
 
-export default function CustomerSidebar({diagnostics,subscriber,ebooks,encounters=false,hasFiscalHistory=false,hasFiscalAnalysis=false}:Props){
- const path=usePathname();
- const icons:Record<string,string>={"/painel":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","/painel/meus-dados":"M20 21v-2a7 7 0 0 0-14 0v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0","/painel/minhas-compras":"M4 8h16l1 13H3z M8 9V6a4 4 0 0 1 8 0v3","/painel/outros-produtos":"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"};
- const item=(href:string,label:string,_description?:string,sub=false)=><Link className={sub?styles.subLink:styles.link} href={href} key={href} aria-current={isCurrentPage(path,href,sub)?"page":undefined}>{!sub&&<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d={icons[href]}/></svg>}<span>{label}</span></Link>;
- return <aside className={styles.sidebar}><nav className={styles.navigation} aria-label="Navegação da Área do Cliente"><div className={styles.desktop}><p className={styles.intro}>ÁREA DO CLIENTE</p>{item("/painel","Visão Geral")}{item("/painel/meus-dados","Meus Dados","Cadastro e extrato")}<div className={styles.purchaseGroup}>{item("/painel/minhas-compras","Minhas Compras","Produtos adquiridos")}{(diagnostics||ebooks||encounters||subscriber||hasFiscalHistory||hasFiscalAnalysis)&&<div className={styles.purchaseLinks}>{diagnostics&&item("/painel/diagnosticos","Diagnósticos",undefined,true)}{hasFiscalAnalysis&&item("/painel/analises-fiscais","Análises Fiscais",undefined,true)}{ebooks&&item("/painel/ebooks","E-books",undefined,true)}{encounters&&item("/painel/encontro-online","Encontro Online",undefined,true)}{(subscriber||hasFiscalHistory)&&item("/painel/minha-assinatura","Minha Assinatura",undefined,true)}</div>}</div><div className={styles.otherGroup}>{item("/painel/outros-produtos","Outros Produtos","Conheça nossas soluções")}</div></div></nav></aside>;
+export default function CustomerSidebar(props: Props) {
+  return <aside className={styles.sidebar}><div className={styles.navigation}><CustomerNavigation {...props}/></div></aside>;
+}
+
+export function CustomerMobileMenu(props: Props) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
+  function closeMenu(restoreFocus = false) {
+    if (details.current) details.current.open = false;
+    if (restoreFocus) summary.current?.focus();
+  }
+  return <details className={styles.mobileTopMenu} ref={details} onKeyDown={event => {
+    if (event.key === "Escape" && details.current?.open) {
+      event.stopPropagation();
+      closeMenu(true);
+    }
+  }}>
+    <summary ref={summary} aria-label="Menu de navegação"><CustomerIcon name="menu"/></summary>
+    <button className={styles.backdrop} type="button" tabIndex={-1} aria-label="Fechar menu" onClick={() => closeMenu(true)}/>
+    <aside className={styles.mobileDrawer}><CustomerNavigation {...props} mobile onNavigate={() => closeMenu(true)}/></aside>
+  </details>;
 }
