@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const sql=read("supabase/migrations/20261215_encounter_classes.sql");
+test("migração separa turmas, mantém pedidos históricos e fecha/abre na mesma transação",()=>{
+ assert.match(sql,/CREATE UNIQUE INDEX encounter_one_open_class .* WHERE is_open/);
+ assert.match(sql,/existing\.encounter_class_id IS NOT DISTINCT FROM NEW\.encounter_class_id/);
+ assert.match(sql,/FOREIGN KEY\(encounter_class_id,product_id\)/);
+ assert.doesNotMatch(sql,/UPDATE public\.orders SET/);
+ assert.match(sql,/UPDATE public\.encounter_classes SET is_open=false[\s\S]*INSERT INTO public\.encounter_classes/);
+ assert.match(sql,/NEW\.encounter_class_id IS DISTINCT FROM t\.id/);
+ assert.match(sql,/NEW\.access_days:=t\.access_days/);
+ assert.match(sql,/encounter_class_checkout_ready/);
+ assert.match(sql,/FOR SHARE/);
+});
+test("cada pedido recebe sua data e não a próxima turma; primeira edição preserva o legado",async()=>{
+ const first={id:"first",product_id:"p",class_number:1,is_open:false,event_date:"2027-01-21",starts_at:"19:30",ends_at:"21:00"};
+ const second={...first,id:"second",class_number:2,is_open:true,event_date:"2027-02-25"};
+ const data={encounter_classes:[first,second],orders:[{id:"a",product_id:"p",encounter_class_id:null},{id:"b",product_id:"p",encounter_class_id:"second"}]};
+ const db={from(table){let rows=data[table];const q={select(){return q},in(key,ids){rows=rows.filter(row=>ids.includes(row[key]));return q},order(){return q},range(a,b){return Promise.resolve({data:rows.slice(a,b+1),error:null})},then(resolve){return Promise.resolve({data:rows,error:null}).then(resolve)}};return q}};
+ const exports={};vm.runInNewContext(ts.transpileModule(read("lib/encounters/classes.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:(n)=>n==="server-only"?{}:n.includes("supabase")?{getSupabaseAdmin:()=>db}:n==="./schedules"?{getEncounterSchedules:async()=>new Map([["p",{...second,event_date:"2030-01-01"}]])}:{validEncounterSchedule:()=>true},Map,Set});
+ const orders=data.orders.map(({id,product_id})=>({id,product_id}));
+ const result=await exports.getOrderEncounterSchedules(orders,[{id:"p",code:"ENC"}]);
+ assert.equal(result.schedules.get("a").event_date,"2027-01-21");
+ assert.equal(result.schedules.get("b").event_date,"2027-02-25");
+ first.is_open=true;
+ const legacy=await exports.getOrderEncounterSchedules([orders[0]],[{id:"p",code:"ENC"}]);
+ assert.equal(legacy.schedules.get("a").event_date,"2030-01-01");
+});
