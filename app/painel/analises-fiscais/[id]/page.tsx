@@ -5,6 +5,7 @@ import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {getFiscalClientRequest} from "@/lib/fiscal/analysis-service";
 import {sendFiscalClientMessage,uploadFiscalClientFile} from "@/app/torre/analises-fiscais/service-actions";
 import {submitFiscalAnalysisFeedback} from "../feedback-action";
+import CustomerReviewForm,{ReviewStars} from "../../avaliacoes/review-form";
 import {FiscalContractScope} from "../FiscalContractScope";
 import {submitFiscalComplementary} from "../complementary-action";
 import {FISCAL_UFS,FISCAL_REGIMES} from "@/lib/fiscal/analysis-complementary";
@@ -58,7 +59,7 @@ export default async function FiscalClientService({params,searchParams}:Props){
   situacao:"Este atendimento não permite novas mensagens ou arquivos."
  };
  const feedbackErrors:Record<string,string>={
-  validacao:"Escolha uma nota de 1 a 5 e escreva um comentário com pelo menos 10 caracteres.",
+  validacao:"Confira a nota, o nome e o comentário antes de enviar.",
   existente:"Sua avaliação já foi registrada.",
   erro:"Não foi possível salvar sua avaliação. Tente novamente.",
   indisponivel:"A avaliação fica disponível após a conclusão do serviço."
@@ -163,33 +164,14 @@ export default async function FiscalClientService({params,searchParams}:Props){
 
   {completed&&<section className={styles.panel} id="avaliacao">
    <h2>Avaliação do atendimento</h2>
-   <p className={styles.muted}>Sua opinião ajuda a aprimorar o serviço. A avaliação é privada; a divulgação como depoimento só poderá ocorrer com sua autorização.</p>
+   <p className={styles.muted}>Sua opinião ajuda a aprimorar o serviço. Você escolhe se autoriza a divulgação.</p>
    {feedbackError?<p className={styles.error}>Não foi possível consultar a avaliação neste momento.</p>:
     feedback?<div className={styles.feedbackSubmitted}>
-     <strong>Avaliação registrada · {feedback.rating} de 5</strong>
+     <strong>Avaliação registrada</strong><div><ReviewStars rating={feedback.rating}/></div>
      <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{(feedback as Review).comment}</p>
      <p className={styles.small}>{feedback.allow_publication?"Autorização para divulgação registrada; a publicação depende de revisão.":"Depoimento privado, sem autorização de publicação."}</p>
     </div>:
-    <form action={submitFiscalAnalysisFeedback} className={styles.form}>
-     <input type="hidden" name="request_id" value={id}/>
-     <label>Como você avalia o atendimento?
-      <select name="rating" defaultValue="" required>
-       <option value="" disabled>Selecione uma nota</option>
-       <option value="5">5 — Excelente</option><option value="4">4 — Muito bom</option>
-       <option value="3">3 — Bom</option><option value="2">2 — Poderia melhorar</option><option value="1">1 — Insatisfatório</option>
-      </select>
-     </label>
-     <label>Conte como foi sua experiência
-      <textarea name="comment" rows={4} required minLength={10} maxLength={2000} placeholder="O que foi útil e o que podemos melhorar?"/>
-     </label>
-     <label className={styles.check}><input type="checkbox" name="allow_publication" value="yes"/>
-      Autorizo a utilização do meu comentário como depoimento em materiais de divulgação da Diana Voltolini. A avaliação não será publicada automaticamente.
-     </label>
-     <label className={styles.check}><input type="checkbox" name="allow_name_publication" value="yes"/>
-      Caso eu tenha autorizado a divulgação, também autorizo a identificação pelo meu nome.
-     </label>
-     <div><button className={styles.primary} type="submit">Enviar avaliação</button></div>
-    </form>}
+    <CustomerReviewForm action={submitFiscalAnalysisFeedback} requestId={id}/>}
   </section>}
  </div></main>;
 }

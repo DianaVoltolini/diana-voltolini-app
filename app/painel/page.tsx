@@ -10,6 +10,7 @@ import {purchasedEncounterAccess,encounterDetailHref,encounterHours} from "@/lib
 import {getEncounterSchedules} from "@/lib/encounters/schedules";
 import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 import styles from "./dashboard.module.css";
+import CustomerReviewSection from "./avaliacoes/review-section";
 import CustomerIcon, {type CustomerIconName} from "./customer-icon";
 
 export const metadata: Metadata = { title: "Minha Área | Diana Voltolini" };
@@ -86,7 +87,8 @@ async function getPurchasedEbookCards(userId: string): Promise<PurchaseCard[]> {
   return cards.filter(card => card !== null);
 }
 
-export default async function PainelPage() {
+export default async function PainelPage({searchParams}:{searchParams:Promise<{avaliacao?:string;avaliar?:string}>}) {
+  const {avaliacao,avaliar}=await searchParams;
   const auth = await createClient();
   const { data, error } = await auth.auth.getClaims();
   const uid = typeof data?.claims?.sub === "string" ? data.claims.sub : null;
@@ -239,6 +241,7 @@ export default async function PainelPage() {
             <Link href="/painel/minhas-compras">Acompanhar minhas compras →</Link>
           </div>}
       </section>
+      <CustomerReviewSection uid={uid} outcome={avaliacao} selectedKey={avaliar}/>
       <section className={styles.section} aria-labelledby="acesso-rapido">
         <div className={styles.sectionTop}><h2 id="acesso-rapido">Acesso rápido</h2></div>
         <div className={styles.quick}>

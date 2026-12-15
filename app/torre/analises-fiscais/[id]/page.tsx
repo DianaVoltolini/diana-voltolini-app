@@ -24,7 +24,7 @@ type Quote={id:string;version:number;status:string;email_sent_at:string|null;amo
 type Attachment={id:string;original_filename:string;size_bytes:number;created_at:string;visible_to_client:boolean;uploaded_by_role:string;media_type:string};
 type Event={id:string;event_type:string;created_at:string};
 type Message={id:string;sender_role:string;body:string;created_at:string};
-type Review={id:string;rating:number;comment:string;allow_publication:boolean;allow_name_publication:boolean;created_at:string};
+type Review={id:string;reviewer_name:string|null;rating:number;comment:string;allow_publication:boolean;allow_name_publication:boolean;created_at:string};
 const date=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"}).format(new Date(value));
 const errors:Record<string,string>={
  validacao:"Confira os dados e informe um valor positivo.",situacao:"A situação atual não permite esta operação.",
@@ -57,7 +57,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
   db.from("fiscal_analysis_attachments").select("id,original_filename,size_bytes,created_at,visible_to_client,uploaded_by_role,media_type").eq("request_id",id).order("created_at",{ascending:false}).limit(100),
   db.from("fiscal_analysis_events").select("id,event_type,created_at").eq("request_id",id).order("created_at",{ascending:false}).limit(50),
   db.from("fiscal_analysis_messages").select("id,sender_role,body,created_at").eq("request_id",id).order("created_at",{ascending:true}).limit(100),
-  db.from("fiscal_analysis_feedback").select("id,rating,comment,allow_publication,allow_name_publication,created_at").eq("request_id",id).maybeSingle()
+  db.from("fiscal_analysis_feedback").select("id,reviewer_name,rating,comment,allow_publication,allow_name_publication,created_at").eq("request_id",id).maybeSingle()
  ]);
  if(!req.data)notFound();
  const request=req.data as Request;
@@ -214,6 +214,7 @@ export default async function FiscalAnalysisDetail({params,searchParams}:Props){
    <div>{feedback.error?<p className={css.error}>Não foi possível consultar a avaliação.</p>:
     !feedback.data?<p className={css.note}>O cliente ainda não avaliou o atendimento.</p>:
     <div>
+     <p><strong>Nome informado:</strong> {(feedback.data as Review).reviewer_name??"Não informado (avaliação anterior)"}</p>
      <p><strong>Nota:</strong> {(feedback.data as Review).rating} de 5 · <strong>Recebida:</strong> {date((feedback.data as Review).created_at)}</p>
      <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{(feedback.data as Review).comment}</p>
      <p className={css.note}>{(feedback.data as Review).allow_publication?
