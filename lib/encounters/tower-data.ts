@@ -2,6 +2,7 @@ import "server-only";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {requireAdmin} from "@/lib/auth/require-admin";
 import {encounterReminderKey,purchasedEncounterAccess,validEncounterSchedule,type EncounterSchedule} from "./access";
+import {listEncounterClasses,usesLegacyConfiguration,type EncounterClass} from "./classes";
 import {parseEncounterLink} from "../commerce-v2/encounter-link";
 
 type Result<T>={data:T[]|null;error:{message:string}|null;count:number|null};
@@ -35,7 +36,7 @@ async function forIds<T>(ids:string[],fetchPage:(ids:string[],from:number,to:num
 
 export type EncounterCatalog={id:string;sales_product_id:string;access_days:number|null;student_delivery_active:boolean};
 export type EncounterProduct={id:string;name:string;code:string;currency:string;active:boolean;checkout_enabled:boolean};
-export type TowerEvent=EncounterProduct&{catalog:EncounterCatalog;schedule:EncounterSchedule|null};
+export type TowerEvent=EncounterProduct&{catalog:EncounterCatalog;schedule:EncounterSchedule|null; saleId?:string; turma?:EncounterClass};
 export type EncounterOrder={id:string;product_id:string;user_id:string|null;customer_name:string|null;customer_email:string|null;amount_cents:number;currency:string;status:string;created_at:string;paid_at:string|null;access_days:number|null};
 type Confirmation={order_id:string;user_id:string;attendee_name:string;attendance_status:string;terms_acknowledged_at:string|null;reminder_opt_in:boolean};
 type Dispatch={order_id:string;reminder_key:string;status:string;sent_at:string|null;updated_at:string};
@@ -135,19 +136,36 @@ export async function loadTowerEvents(){
  if(products===null)return null;
  const scheduleMap=new Map((schedules??[]).filter(validEncounterSchedule).map(s=>[s.product_id,s]));
  const catalogMap=new Map(catalog.map(c=>[c.sales_product_id,c]));
- return {events:sortEvents(products.map(product=>({...product,catalog:catalogMap.get(product.id)!,schedule:scheduleMap.get(product.id)??null})),brasiliaDateTime().date),
+ let classes:EncounterClass[]|null;
+ try{classes=await listEncounterClasses(ids);}catch{return null;}
+ const events=products.flatMap(product=>{
+   const rows=classes?.filter(t=>t.product_id===product.id)??[];
+   const base={...product,catalog:catalogMap.get(product.id)!,schedule:scheduleMap.get(product.id)??null};
+   return rows.length?rows.map(t=>({...base,id:t.class_number===1?product.id:t.id,saleId:product.id,turma:t,
+     name:product.name+" · Turma "+String(t.class_number).padStart(2,"0"),
+     schedule:usesLegacyConfiguration(t)?base.schedule:t,checkout_enabled:t.is_open&&product.checkout_enabled})): [base];
+ });
+ return {events:sortEvents(events,brasiliaDateTime().date),
   scheduleError:schedules===null,missingProducts:catalog.length-products.length};
 }
 
 export async function loadTowerEventDetails(event:TowerEvent){
  await requireAdmin();
  const db=getSupabaseAdmin();
+ const legacyConfig=usesLegacyConfiguration(event.turma);
+ const saleId=event.saleId??event.id;
  const [orders,links,eligibility,legacy,meeting]=await Promise.all([
-  readEncounterPages<EncounterOrder>((from,to)=>db.from("orders").select("id,product_id,user_id,customer_name,customer_email,amount_cents,currency,status,created_at,paid_at,access_days",{count:"exact"}).eq("product_id",event.id).order("id").range(from,to)),
-  readEncounterPages<MaterialLink>((from,to)=>db.from("commerce_v2_product_materials").select("material_id,release_mode,release_date",{count:"exact"}).eq("product_id",event.catalog.id).order("material_id").range(from,to)),
-  readEncounterPages<{material_id:string}>((from,to)=>db.from("commerce_v2_material_product_eligibility").select("material_id",{count:"exact"}).eq("product_id",event.catalog.id).order("material_id").range(from,to)),
-  readEncounterPages<LegacyMaterial>((from,to)=>db.from("encounter_materials").select("id,title,active,published_at,storage_path",{count:"exact"}).eq("product_id",event.id).order("id").range(from,to)),
-  db.from("encounter_access_links").select("url").eq("product_id",event.id).maybeSingle()
+  readEncounterPages<EncounterOrder>((from,to)=>{
+    let q=db.from("orders").select("id,product_id,user_id,customer_name,customer_email,amount_cents,currency,status,created_at,paid_at,access_days",{count:"exact"}).eq("product_id",saleId);
+    if(event.turma)q=event.turma.class_number===1?q.is("encounter_class_id",null):q.eq("encounter_class_id",event.turma.id);
+    return q.order("id").range(from,to);
+  }),
+  readEncounterPages<MaterialLink>((from,to)=>legacyConfig?
+    db.from("commerce_v2_product_materials").select("material_id,release_mode,release_date",{count:"exact"}).eq("product_id",event.catalog.id).order("material_id").range(from,to):
+    db.from("encounter_class_materials").select("material_id,release_mode,release_date",{count:"exact"}).eq("class_id",event.turma!.id).order("material_id").range(from,to)),
+  legacyConfig?readEncounterPages<{material_id:string}>((from,to)=>db.from("commerce_v2_material_product_eligibility").select("material_id",{count:"exact"}).eq("product_id",event.catalog.id).order("material_id").range(from,to)):Promise.resolve([]),
+  !event.turma||event.turma.class_number===1?readEncounterPages<LegacyMaterial>((from,to)=>db.from("encounter_materials").select("id,title,active,published_at,storage_path",{count:"exact"}).eq("product_id",saleId).order("id").range(from,to)):Promise.resolve([]),
+  legacyConfig?db.from("encounter_access_links").select("url").eq("product_id",saleId).maybeSingle():Promise.resolve({data:{url:event.turma?.meeting_url},error:null})
  ]);
  const orderIds=(orders??[]).map(o=>o.id);
  const [confirmations,dispatches,reviews,files]=await Promise.all([
@@ -161,6 +179,6 @@ export async function loadTowerEventDetails(event:TowerEvent){
  const validReviews=orders===null||reviews===null?null:reviews.filter(r=>matchingOrders.get(r.order_id)?.user_id===r.user_id&&Number.isInteger(r.rating)&&r.rating>=1&&r.rating<=5);
  return {orders:orders?.sort((a,b)=>b.created_at.localeCompare(a.created_at)||a.id.localeCompare(b.id))??null,
   confirmations:orders===null?null:confirmations,dispatches:orders===null?null:dispatches,reviews:validReviews,
-  materials:links===null||eligibility===null||legacy===null||files===null?null:buildMaterialRows(event.catalog.student_delivery_active,links,files,eligibility.map(e=>e.material_id),legacy,brasiliaDateTime(now).date,now),
+  materials:links===null||eligibility===null||legacy===null||files===null?null:buildMaterialRows(legacyConfig?event.catalog.student_delivery_active:event.turma!.delivery_active,links,files,(legacyConfig?eligibility:links).map(e=>e.material_id),legacy,brasiliaDateTime(now).date,now),
   meeting:meeting.error?"unknown":parseEncounterLink(meeting.data?.url??"")?"configured":"missing"};
 }
