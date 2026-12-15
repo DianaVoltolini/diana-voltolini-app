@@ -44,18 +44,32 @@ test("servidor autentica administrador e revalida consentimento; fonte pública 
  assert.equal((actions.match(/await requireAdmin\(\)/g)||[]).length,2);
  assert.match(actions,/public_testimonial_feedback/);assert.match(actions,/readPublication\(form,review,productCode\)/);
  const page=read("app/torre/avaliacoes/page.tsx");
- assert.match(page,/compra não verificada/);assert.match(page,/Vincular a um produto/);assert.doesNotMatch(page,/contact_email/);assert.match(page,/public_feedback_id/);
+ assert.match(page,/compra não verificada/);assert.match(page,/Vincular a um produto/);assert.match(page,/E-mail \(privado\):/);assert.match(page,/newsletter_consented_at/);assert.match(page,/public_feedback_id/);
 });
 test("migração limita envio público, protege dados originais e revalida consentimento no feed",()=>{
  const sql=read("supabase/migrations/20261215_testimonial_publication.sql");
  for(const table of ["testimonial_settings","testimonial_publications","public_testimonial_feedback"])
   assert.match(sql,new RegExp("ALTER TABLE public\\."+table+" ENABLE ROW LEVEL SECURITY"));
  assert.match(sql,/pg_advisory_xact_lock/);assert.match(sql,/show_invite\) THEN/);
- assert.match(sql,/>= 60/);assert.match(sql,/>= 3/);assert.doesNotMatch(sql,/contact_email|p_email/);
+ assert.match(sql,/>= 60/);assert.match(sql,/>= 3/);assert.match(sql,/contact_email text/);assert.match(sql,/p_email text, p_newsletter boolean/);
  assert.match(sql,/SECURITY INVOKER/);assert.match(sql,/security_invoker = true/);
  assert.match(sql,/s.allow_publication AND NOT s.internal_only/);
  const view=sql.slice(sql.indexOf("CREATE OR REPLACE VIEW"));
- assert.doesNotMatch(view,/contact_email|request_id|user_id/);
+ assert.doesNotMatch(view,/contact_email|newsletter_consented_at|request_id|user_id/);
  assert.match(view,/CASE WHEN s.allow_name_publication/);
  assert.match(view,/REVOKE ALL ON public.testimonial_public_feed FROM PUBLIC, anon, authenticated/);
+});
+
+test("inscrição na lista existente é atômica, deduplicada e depende exclusivamente da caixa de newsletter",()=>{
+ const sql=read("supabase/migrations/20261215_testimonial_publication.sql");
+ assert.match(sql,/p_newsletter IS TRUE AND normalized_email IS NULL/);
+ assert.match(sql,/normalized_email,CASE WHEN p_newsletter IS TRUE THEN now\(\) ELSE NULL END/);
+ const newsletter=sql.slice(sql.indexOf("IF p_newsletter IS TRUE THEN"),sql.indexOf("RETURN 'submitted'"));
+ assert.match(newsletter,/INSERT INTO public.marketing_newsletter_subscribers/);
+ assert.match(newsletter,/ON CONFLICT \(email\) DO UPDATE/);
+ assert.match(newsletter,/newsletter_opt_in=true/);
+ assert.match(newsletter,/DELETE FROM public.marketing_email_unsubscribes WHERE lower\(btrim\(email\)\)=normalized_email/);
+ assert.match(newsletter,/END IF/);
+ assert.equal((sql.match(/INSERT INTO public.marketing_newsletter_subscribers/g)||[]).length,1);
+ assert.match(sql,/REVOKE ALL ON FUNCTION public\.submit_public_testimonial\(text,integer,text,boolean,boolean,text,boolean\) FROM PUBLIC,anon,authenticated/);
 });

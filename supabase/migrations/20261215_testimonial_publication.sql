@@ -8,19 +8,23 @@ CREATE TABLE IF NOT EXISTS public.testimonial_settings (
 );
 INSERT INTO public.testimonial_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
--- Formulário público simples: não exige conta, compra registrada, e-mail nem classificação.
+-- Formulário público simples: não exige conta, compra registrada ou classificação. E-mail e newsletter são opcionais.
 CREATE TABLE IF NOT EXISTS public.public_testimonial_feedback (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   reviewer_name text NOT NULL CHECK (char_length(btrim(reviewer_name)) BETWEEN 2 AND 120),
+  contact_email text CHECK (contact_email IS NULL OR (char_length(contact_email) <= 254 AND contact_email ~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$')),
+  newsletter_consented_at timestamptz,
   rating integer NOT NULL CHECK (rating BETWEEN 1 AND 5),
   comment text NOT NULL CHECK (char_length(btrim(comment)) BETWEEN 3 AND 2000),
   allow_publication boolean NOT NULL DEFAULT false,
   allow_name_publication boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (newsletter_consented_at IS NULL OR contact_email IS NOT NULL),
   CHECK (NOT allow_name_publication OR allow_publication)
 );
 CREATE INDEX IF NOT EXISTS public_testimonial_feedback_created_idx ON public.public_testimonial_feedback(created_at DESC);
 CREATE INDEX IF NOT EXISTS public_testimonial_feedback_name_idx ON public.public_testimonial_feedback(lower(btrim(reviewer_name)),created_at DESC);
+CREATE INDEX IF NOT EXISTS public_testimonial_feedback_email_idx ON public.public_testimonial_feedback(contact_email,created_at DESC);
 ALTER TABLE public.public_testimonial_feedback ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.public_testimonial_feedback FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON public.public_testimonial_feedback TO service_role;
@@ -29,27 +33,46 @@ GRANT SELECT, INSERT ON public.public_testimonial_feedback TO service_role;
 -- Sem acesso direto de usuários públicos ao banco. Nenhum depoimento é publicado pela função.
 CREATE OR REPLACE FUNCTION public.submit_public_testimonial(
   p_name text, p_rating integer, p_comment text,
-  p_allow_publication boolean, p_allow_name_publication boolean
+  p_allow_publication boolean, p_allow_name_publication boolean, p_email text, p_newsletter boolean
 ) RETURNS text
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp AS $$
-DECLARE normalized_name text := lower(btrim(p_name));
+DECLARE
+  normalized_name text := lower(btrim(p_name));
+  normalized_email text := NULLIF(lower(btrim(p_email)),'');
 BEGIN
+  IF (normalized_email IS NOT NULL AND (char_length(normalized_email)>254 OR normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$'))
+    OR (p_newsletter IS TRUE AND normalized_email IS NULL) THEN
+    RETURN 'invalid';
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('public_testimonial_submission',0));
   IF NOT EXISTS (SELECT 1 FROM public.testimonial_settings WHERE id=1 AND show_invite) THEN
     RETURN 'disabled';
   END IF;
   IF (SELECT count(*) FROM public.public_testimonial_feedback WHERE created_at >= now() - interval '1 hour') >= 60
-    OR (SELECT count(*) FROM public.public_testimonial_feedback WHERE lower(btrim(reviewer_name))=normalized_name AND created_at >= now() - interval '24 hours') >= 3 THEN
+    OR (SELECT count(*) FROM public.public_testimonial_feedback WHERE lower(btrim(reviewer_name))=normalized_name AND created_at >= now() - interval '24 hours') >= 3
+    OR (normalized_email IS NOT NULL AND (SELECT count(*) FROM public.public_testimonial_feedback WHERE contact_email=normalized_email AND created_at >= now() - interval '24 hours') >= 3) THEN
     RETURN 'rate_limited';
   END IF;
   INSERT INTO public.public_testimonial_feedback
-    (reviewer_name,rating,comment,allow_publication,allow_name_publication)
-  VALUES (btrim(p_name),p_rating,btrim(p_comment),p_allow_publication,p_allow_name_publication);
+    (reviewer_name,rating,comment,allow_publication,allow_name_publication,contact_email,newsletter_consented_at)
+  VALUES (btrim(p_name),p_rating,btrim(p_comment),p_allow_publication,p_allow_name_publication,
+    normalized_email,CASE WHEN p_newsletter IS TRUE THEN now() ELSE NULL END);
+  -- Cadastro único na lista de newsletter existente, apenas com consentimento específico.
+  -- Não altera uma inscrição existente caso a pessoa não marque a caixa.
+  IF p_newsletter IS TRUE THEN
+    INSERT INTO public.marketing_newsletter_subscribers(name,email,newsletter_opt_in,newsletter_consented_at)
+    VALUES (btrim(p_name),normalized_email,true,now())
+    ON CONFLICT (email) DO UPDATE SET
+      name=COALESCE(NULLIF(btrim(marketing_newsletter_subscribers.name),''),EXCLUDED.name),
+      newsletter_opt_in=true,newsletter_consented_at=EXCLUDED.newsletter_consented_at;
+    -- Igual ao formulário da home: novo consentimento explícito permite reinscrição.
+    DELETE FROM public.marketing_email_unsubscribes WHERE lower(btrim(email))=normalized_email;
+  END IF;
   RETURN 'submitted';
 END;
 $$;
-REVOKE ALL ON FUNCTION public.submit_public_testimonial(text,integer,text,boolean,boolean) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.submit_public_testimonial(text,integer,text,boolean,boolean) TO service_role;
+REVOKE ALL ON FUNCTION public.submit_public_testimonial(text,integer,text,boolean,boolean,text,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.submit_public_testimonial(text,integer,text,boolean,boolean,text,boolean) TO service_role;
 
 CREATE TABLE IF NOT EXISTS public.testimonial_publications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

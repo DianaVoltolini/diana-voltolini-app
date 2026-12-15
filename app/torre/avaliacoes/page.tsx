@@ -9,7 +9,7 @@ import {disabledSettings,disabledPublication,mayPublish,publicLocations,PUBLIC_P
 
 export const metadata:Metadata={title:"Avaliações e depoimentos | Torre",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
-type Review={id:string;reviewer_name:string|null;rating:number;comment:string;allow_publication:boolean;allow_name_publication:boolean;created_at:string;label:string;href?:string;source:"order"|"analysis"|"public";productCode:string|null};
+type Review={id:string;reviewer_name:string|null;rating:number;comment:string;allow_publication:boolean;allow_name_publication:boolean;created_at:string;label:string;href?:string;source:"order"|"analysis"|"public";productCode:string|null;contact_email?:string|null;newsletter_consented_at?:string|null};
 const date=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short"}).format(new Date(value));
 function consentLabel(review:Review){
  if(!review.allow_publication)return "Privada · sem autorização";
@@ -24,7 +24,7 @@ export default async function TorreReviews({searchParams}:{searchParams:Promise<
  const [orderResult,fiscalResult,publicResult,settingsResult]=await Promise.all([
   db.from("customer_order_feedback").select("id,order_id,reviewer_name,rating,comment,allow_publication,allow_name_publication,created_at").order("created_at",{ascending:false}).limit(200),
   db.from("fiscal_analysis_feedback").select("id,request_id,reviewer_name,rating,comment,allow_publication,allow_name_publication,created_at").order("created_at",{ascending:false}).limit(200),
-  db.from("public_testimonial_feedback").select("id,reviewer_name,rating,comment,allow_publication,allow_name_publication,created_at").order("created_at",{ascending:false}).limit(200),
+  db.from("public_testimonial_feedback").select("id,reviewer_name,rating,comment,allow_publication,allow_name_publication,created_at,contact_email,newsletter_consented_at").order("created_at",{ascending:false}).limit(200),
   db.from("testimonial_settings").select("show_home,show_product_pages,show_invite").eq("id",1).maybeSingle()
  ]);
  const orderIds=(orderResult.data??[]).map(r=>r.order_id);
@@ -79,7 +79,7 @@ export default async function TorreReviews({searchParams}:{searchParams:Promise<
     <header className={styles.head}><div><h2>{review.label}</h2><p>{review.reviewer_name??"Nome não informado (avaliação anterior)"} · {date(review.created_at)}</p></div>
      <span className={styles.stars} aria-label={review.rating+" de 5 estrelas"}>{Array.from({length:5},(_,i)=><span aria-hidden="true" key={i}>{i<review.rating?"★":"☆"}</span>)}</span>
     </header>
-    {review.source==="public"&&<p className={styles.external}><strong>Recebida pelo site · experiência declarada, compra não verificada</strong></p>}
+    {review.source==="public"&&<p className={styles.external}><strong>Recebida pelo site · experiência declarada, compra não verificada</strong>{review.contact_email&&<span>E-mail (privado): {review.contact_email}</span>}{review.newsletter_consented_at&&<span>Solicitou inscrição na newsletter em {date(review.newsletter_consented_at)}.</span>}</p>}
     <p className={styles.comment}>{review.comment}</p>
     <footer className={styles.footer}><span className={review.allow_publication?styles.authorized:styles.private}>{consentLabel(review)}</span>{review.href&&<Link className={css.link} href={review.href}>Ver atendimento →</Link>}</footer>
     {!publicationError&&<form action={saveTestimonialPublication} className={styles.reviewPublication}>
