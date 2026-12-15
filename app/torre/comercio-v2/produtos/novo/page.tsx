@@ -9,7 +9,6 @@ import PricingModeFields from "./PricingModeFields";
 import MoneyInput from "./MoneyInput";
 import MaterialCard,{Pencil} from "../material-card";
 import styles from "../products.module.css";
-import {FIRST_ENCOUNTER_CODE} from "@/lib/encounters/access";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
@@ -41,7 +40,7 @@ const messages: Record<string,string> = {
   bling_salvar: "Não foi possível atualizar o vínculo Bling. Confira o cadastro comercial.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
-export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string;turma?:string}>}){
+export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string}>}){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
@@ -74,13 +73,12 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
 
   return <main className={css.page}>
     <header className={css.header}><div><p className={css.eyebrow}>TORRE · ÁREA COMERCIAL · PRODUTOS</p>
-      <h1 className={css.title}>{product?"Editar produto":q.turma==="1"?"Cadastrar turma":"Cadastrar Produto"}</h1>
+      <h1 className={css.title}>{product?"Editar produto":"Cadastrar Produto"}</h1>
       <p className={css.subtitle}>Organize os dados do produto e escolha os arquivos da Biblioteca que fazem parte dele.</p>
-    </div><Link className={css.secondary} href={q.turma==="1"||product?.product_type==="online_event"?"/torre/encontro-online/turmas":"/torre/comercio-v2/produtos"}>{q.turma==="1"||product?.product_type==="online_event"?"Voltar às turmas":"Voltar aos produtos"}</Link></header>
+    </div><Link className={css.secondary} href="/torre/comercio-v2/produtos">Voltar aos produtos</Link></header>
     {q.erro&&<p role="alert" className={css.error}>{messages[q.erro]??"Não foi possível salvar o produto."}</p>}
     {result?.error&&<p role="alert" className={css.error}>Falha ao consultar o produto. Nenhuma alteração foi realizada.</p>}
     {q.editar&&!product&&!result?.error&&<p className={css.error}>Produto não encontrado. Nenhuma alteração foi realizada.</p>}
-    {q.turma==="1"&&!product&&<p className={css.note}>Use um novo código Bling por turma. Depois de salvar o produto e vincular seu ID, informe a agenda na tela Turmas.</p>}
     {(!q.editar||product)&&<section className={css.section}>
       {canManageBling && product && <form id="bling-product-form" action={sale?.data ? saveCommerceBlingId : prepareCommerceSale}>
         <input type="hidden" name="id" value={product.id}/>
@@ -106,7 +104,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         </div>
         <label>Nome do produto<input name="name" required minLength={3} maxLength={180} placeholder="Nome do produto" defaultValue={product?.name??""}/></label>
         <label>Descrição<textarea name="description" rows={5} maxLength={8000} defaultValue={product?.description??""}/></label>
-        <label>Prazo de acesso (dias)<input name="access_days" type="number" min={0} max={36500} step={1} defaultValue={product?.access_days??(q.turma==="1"?90:"")} readOnly={product?.code==="ASSINATURA-FISCAL-001"}/><small>0 = sem expiração; vazio = não configurado. Fiscal na Prática mantém a renovação própria. Campo em preparação: ainda não altera acessos.</small></label>
+        <label>Prazo de acesso (dias)<input name="access_days" type="number" min={0} max={36500} step={1} defaultValue={product?.access_days??""} readOnly={product?.code==="ASSINATURA-FISCAL-001"}/><small>0 = sem expiração; vazio = não configurado. Fiscal na Prática mantém a renovação própria. Campo em preparação: ainda não altera acessos.</small></label>
         <label>Descrição da entrega<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""}/></label>
         <label>Link da página (referência)<input name="sales_page_url" type="url" maxLength={500} placeholder="https://..." defaultValue={product?.sales_page_url??""}/></label>
         <p className={css.note}>O código pode ser alterado enquanto não houver vínculo com o catálogo de vendas. O cadastro não ativa entregas nem habilita vendas automaticamente.</p>
@@ -156,7 +154,6 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     {q.novo === "1" && <p className={css.message} role="status">Produto salvo.</p>}
     {product && <section className={css.section}>
       <h2>Preparação comercial</h2>
-      {product.product_type==="online_event"&&product.code!==FIRST_ENCOUNTER_CODE&&<p className={css.banner}>Nova turma: mantenha as vendas desabilitadas até concluir a integração da página pública com a seleção de turmas.</p>}
       {q.checkout && <p role="status" className={css.message}>{q.checkout==="on"?"Checkout habilitado.":"Novas vendas desabilitadas."}</p>}
       {sale?.error ? <p className={css.error}>Não foi possível consultar a integração comercial.</p> : sale?.data ? <>
         <p>Cadastro comercial: {sale.data.code}</p>
