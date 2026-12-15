@@ -6,7 +6,7 @@ import ts from "typescript";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const exports={};
 vm.runInNewContext(ts.transpileModule(read("lib/customer/testimonial-publication.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports});
-const {readPublication,readSettings,mayPublish,publicLocations,disabledSettings,disabledPublication}=exports;
+const {readPublication,readSettings,mayPublish,publicLocations,disabledSettings,disabledPublication,readPublicProduct}=exports;
 const form=(fields={})=>{const data=new FormData();for(const [key,value] of Object.entries(fields))data.set(key,value);return data;};
 const named={allow_publication:true,allow_name_publication:true,reviewer_name:"Cliente"};
 const anonymous={allow_publication:true,allow_name_publication:false,reviewer_name:"Cliente"};
@@ -28,6 +28,8 @@ test("experiência livre pode ser divulgada na página inicial, mas não na pág
  for(const source of ["aula-gratuita","material-gratuito","atendimento-anterior","outro",null])
   assert.equal(readPublication(form({on_product:"on"}),anonymous,source),null);
  assert.equal(readPublication(form({on_product:"on"}),anonymous,"EBOOK-IBSCBS-001").on_product,true);
+ assert.equal(readPublicProduct(form({public_product_code:"ebook-ibscbs-001"})),"ebook-ibscbs-001");
+ assert.equal(readPublicProduct(form({public_product_code:"aula-gratuita"})),null);
 });
 test("interno/teste desativa ambos os locais e suspende publicação mesmo quando configurações ligadas",()=>{
  const internal=readPublication(form({internal_only:"on",on_home:"on",on_product:"on"}),named,"ebook-ibscbs-001");
@@ -42,14 +44,14 @@ test("servidor autentica administrador e revalida consentimento; fonte pública 
  assert.equal((actions.match(/await requireAdmin\(\)/g)||[]).length,2);
  assert.match(actions,/public_testimonial_feedback/);assert.match(actions,/readPublication\(form,review,productCode\)/);
  const page=read("app/torre/avaliacoes/page.tsx");
- assert.match(page,/compra não verificada/);assert.match(page,/Contato privado/);assert.match(page,/public_feedback_id/);
+ assert.match(page,/compra não verificada/);assert.match(page,/Vincular a um produto/);assert.doesNotMatch(page,/contact_email/);assert.match(page,/public_feedback_id/);
 });
 test("migração limita envio público, protege dados originais e revalida consentimento no feed",()=>{
  const sql=read("supabase/migrations/20261215_testimonial_publication.sql");
  for(const table of ["testimonial_settings","testimonial_publications","public_testimonial_feedback"])
   assert.match(sql,new RegExp("ALTER TABLE public\\."+table+" ENABLE ROW LEVEL SECURITY"));
  assert.match(sql,/pg_advisory_xact_lock/);assert.match(sql,/show_invite\) THEN/);
- assert.match(sql,/>= 60/);assert.match(sql,/>= 3/);
+ assert.match(sql,/>= 60/);assert.match(sql,/>= 3/);assert.doesNotMatch(sql,/contact_email|p_email/);
  assert.match(sql,/SECURITY INVOKER/);assert.match(sql,/security_invoker = true/);
  assert.match(sql,/s.allow_publication AND NOT s.internal_only/);
  const view=sql.slice(sql.indexOf("CREATE OR REPLACE VIEW"));

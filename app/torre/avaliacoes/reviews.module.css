@@ -20,3 +20,5 @@
 .publicationStatus{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .success{background:#eaf4ed;color:#235c45;padding:12px;border-radius:8px}
 .external{padding:10px 12px;background:#f7f4ec;border-radius:8px;font-size:13px;color:#6b5a35;display:grid;gap:4px;overflow-wrap:anywhere}
+.association{display:grid!important;gap:6px!important;max-width:100%;width:min(100%,420px)}
+.association select{background:#fff;color:#102033;border:1px solid #cad4e0;border-radius:7px;min-width:0;width:100%;font:inherit;padding:10px}

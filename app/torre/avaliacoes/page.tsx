@@ -5,11 +5,11 @@ import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import css from "../comercio-v2/commercial.module.css";
 import styles from "./reviews.module.css";
 import {saveTestimonialSettings,saveTestimonialPublication} from "./publication-actions";
-import {disabledSettings,disabledPublication,mayPublish,publicLocations,PUBLIC_PRODUCT_CODES,PUBLIC_EXPERIENCES,type PublicationFlags} from "@/lib/customer/testimonial-publication";
+import {disabledSettings,disabledPublication,mayPublish,publicLocations,PUBLIC_PRODUCT_CODES,PUBLIC_PRODUCT_LABELS,type PublicationFlags} from "@/lib/customer/testimonial-publication";
 
 export const metadata:Metadata={title:"Avaliações e depoimentos | Torre",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
-type Review={id:string;reviewer_name:string|null;rating:number;comment:string;allow_publication:boolean;allow_name_publication:boolean;created_at:string;label:string;href?:string;source:"order"|"analysis"|"public";productCode:string|null;contactEmail?:string};
+type Review={id:string;reviewer_name:string|null;rating:number;comment:string;allow_publication:boolean;allow_name_publication:boolean;created_at:string;label:string;href?:string;source:"order"|"analysis"|"public";productCode:string|null};
 const date=(value:string)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short"}).format(new Date(value));
 function consentLabel(review:Review){
  if(!review.allow_publication)return "Privada · sem autorização";
@@ -24,7 +24,7 @@ export default async function TorreReviews({searchParams}:{searchParams:Promise<
  const [orderResult,fiscalResult,publicResult,settingsResult]=await Promise.all([
   db.from("customer_order_feedback").select("id,order_id,reviewer_name,rating,comment,allow_publication,allow_name_publication,created_at").order("created_at",{ascending:false}).limit(200),
   db.from("fiscal_analysis_feedback").select("id,request_id,reviewer_name,rating,comment,allow_publication,allow_name_publication,created_at").order("created_at",{ascending:false}).limit(200),
-  db.from("public_testimonial_feedback").select("id,reviewer_name,contact_email,experience_key,rating,comment,allow_publication,allow_name_publication,created_at").order("created_at",{ascending:false}).limit(200),
+  db.from("public_testimonial_feedback").select("id,reviewer_name,rating,comment,allow_publication,allow_name_publication,created_at").order("created_at",{ascending:false}).limit(200),
   db.from("testimonial_settings").select("show_home,show_product_pages,show_invite").eq("id",1).maybeSingle()
  ]);
  const orderIds=(orderResult.data??[]).map(r=>r.order_id);
@@ -34,7 +34,7 @@ export default async function TorreReviews({searchParams}:{searchParams:Promise<
   requestIds.length?db.from("fiscal_analysis_requests").select("id,protocol").in("id",requestIds):Promise.resolve({data:[],error:null}),
   orderResult.data?.length?db.from("testimonial_publications").select("order_feedback_id,on_home,on_product,internal_only").in("order_feedback_id",orderResult.data.map(r=>r.id)):Promise.resolve({data:[],error:null}),
   fiscalResult.data?.length?db.from("testimonial_publications").select("fiscal_feedback_id,on_home,on_product,internal_only").in("fiscal_feedback_id",fiscalResult.data.map(r=>r.id)):Promise.resolve({data:[],error:null}),
-  publicResult.data?.length?db.from("testimonial_publications").select("public_feedback_id,on_home,on_product,internal_only").in("public_feedback_id",publicResult.data.map(r=>r.id)):Promise.resolve({data:[],error:null})
+  publicResult.data?.length?db.from("testimonial_publications").select("public_feedback_id,on_home,on_product,internal_only,public_product_code").in("public_feedback_id",publicResult.data.map(r=>r.id)):Promise.resolve({data:[],error:null})
  ]);
  const productIds=[...new Set((orders.data??[]).map(o=>o.product_id))];
  const products=productIds.length?await db.from("products").select("id,name,code").in("id",productIds):{data:[],error:null};
@@ -44,7 +44,7 @@ export default async function TorreReviews({searchParams}:{searchParams:Promise<
  const reviews:Review[]=[
   ...(orderResult.data??[]).map(r=>{const product=productMap.get(ordersMap.get(r.order_id));return {...r,source:"order" as const,productCode:product?.code??null,label:product?.name??"Produto adquirido"};}),
   ...(fiscalResult.data??[]).map(r=>({...r,source:"analysis" as const,productCode:"analise-fiscal-individual",label:"Análise Fiscal Individual · "+(protocols.get(r.request_id)??r.request_id.slice(0,8)),href:"/torre/analises-fiscais/"+r.request_id})),
-  ...(publicResult.data??[]).map(r=>({...r,source:"public" as const,productCode:r.experience_key,label:PUBLIC_EXPERIENCES[r.experience_key]??"Outra experiência",contactEmail:r.contact_email}))
+  ...(publicResult.data??[]).map(r=>({...r,source:"public" as const,productCode:null,label:"Depoimento enviado pelo site"}))
  ].sort((a,b)=>b.created_at.localeCompare(a.created_at));
  const settings=settingsResult.data??disabledSettings;
  const publications=new Map<string,PublicationFlags>();
@@ -75,17 +75,17 @@ export default async function TorreReviews({searchParams}:{searchParams:Promise<
   <p className={css.note}>Exibindo {filtered.length} {filtered.length===1?"avaliação recente":"avaliações recentes"}.</p>
   <div className={styles.list}>
    {!filtered.length&&<p className={css.note}>Nenhuma avaliação encontrada.</p>}
-   {filtered.map(review=>{const flags=publicationFor(review);const locations=publicLocations(flags,settings,review);const allowed=mayPublish(review);const hasProductPage=PUBLIC_PRODUCT_CODES.some(code=>code===review.productCode?.toLowerCase());return <article className={styles.card} key={review.source+":"+review.id}>
+   {filtered.map(review=>{const flags=publicationFor(review);const locations=publicLocations(flags,settings,review);const allowed=mayPublish(review);const hasProductPage=review.source==="public"||PUBLIC_PRODUCT_CODES.some(code=>code===review.productCode?.toLowerCase());return <article className={styles.card} key={review.source+":"+review.id}>
     <header className={styles.head}><div><h2>{review.label}</h2><p>{review.reviewer_name??"Nome não informado (avaliação anterior)"} · {date(review.created_at)}</p></div>
      <span className={styles.stars} aria-label={review.rating+" de 5 estrelas"}>{Array.from({length:5},(_,i)=><span aria-hidden="true" key={i}>{i<review.rating?"★":"☆"}</span>)}</span>
     </header>
-    {review.source==="public"&&<p className={styles.external}><strong>Recebida pelo site · experiência declarada, compra não verificada</strong>{review.contactEmail&&<span>Contato privado: {review.contactEmail}</span>}</p>}
+    {review.source==="public"&&<p className={styles.external}><strong>Recebida pelo site · experiência declarada, compra não verificada</strong></p>}
     <p className={styles.comment}>{review.comment}</p>
     <footer className={styles.footer}><span className={review.allow_publication?styles.authorized:styles.private}>{consentLabel(review)}</span>{review.href&&<Link className={css.link} href={review.href}>Ver atendimento →</Link>}</footer>
     {!publicationError&&<form action={saveTestimonialPublication} className={styles.reviewPublication}>
      <input type="hidden" name="id" value={review.id}/><input type="hidden" name="source" value={review.source}/>
      <div className={styles.publicationStatus}><strong>Divulgação</strong><span className={locations.length?styles.authorized:styles.private}>{flags.internal_only?"Interna / teste":locations.length?"Habilitada: "+locations.join(" · "):flags.on_home||flags.on_product?"Selecionada · exibição suspensa":"Não publicada"}</span></div>
-     {allowed&&<><label><input type="checkbox" name="on_home" defaultChecked={flags.on_home}/> Selecionar para página inicial</label>
+     {allowed&&<>{review.source==="public"&&<label className={styles.association}>Vincular a um produto (opcional)<select name="public_product_code" defaultValue={flags.public_product_code??""}><option value="">Sem produto específico</option>{PUBLIC_PRODUCT_CODES.map(code=><option value={code} key={code}>{PUBLIC_PRODUCT_LABELS[code]}</option>)}</select></label>}<label><input type="checkbox" name="on_home" defaultChecked={flags.on_home}/> Selecionar para página inicial</label>
       {hasProductPage&&<label><input type="checkbox" name="on_product" defaultChecked={flags.on_product}/> Selecionar para página do produto</label>}</>}
      {!allowed&&<p className={css.note}>Sem autorização válida para divulgação.</p>}
      <label><input type="checkbox" name="internal_only" defaultChecked={flags.internal_only}/> Apenas registro interno / avaliação de teste</label>
