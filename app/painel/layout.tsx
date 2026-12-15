@@ -94,7 +94,8 @@ export default async function PainelLayout({
     return q.request_id===a.id&&order&&purchasedServiceAccess(order,a).active;
   })));
   const ownedProductIds=new Set((ordersResult.data??[]).filter(o=>purchasedAccess(o).active).map(o=>o.product_id));
-  const hasEncounter=Boolean(ebookProductResult.data?.some(p=>p.product_type==="online_event"&&ownedProductIds.has(p.sales_product_id)));
+  const purchasedProductIds=new Set((ordersResult.data??[]).filter(o=>o.paid_at).map(o=>o.product_id));
+  const hasEncounter=Boolean(ebookProductResult.data?.some(p=>p.product_type==="online_event"&&purchasedProductIds.has(p.sales_product_id)));
   const hasEbook=Boolean(ebookProductResult.data?.some(p=>p.product_type==="ebook"&&ownedProductIds.has(p.sales_product_id)));
   const hasSubscription = subscriptionAccess.allowed;
   const hasFiscalHistory = Boolean(subscriptionHistory.data?.length);

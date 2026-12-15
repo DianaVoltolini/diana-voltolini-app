@@ -1,7 +1,8 @@
 // app/api/ebooks/ibs-cbs-na-pratica/download/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getEbookPurchaseAccess, ENCOUNTER_PRODUCT_CODE } from "@/lib/ebooks/purchase-access";
-import { purchasedAccess } from "@/lib/ebooks/access";
+import { purchasedEncounterAccess } from "@/lib/encounters/access";
+import {getEncounterSchedule} from "@/lib/encounters/schedules";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -49,7 +50,8 @@ export async function GET(request: NextRequest) {
         .order("paid_at",{ascending:false}).limit(100);
       if (encounterOrdersError) throw encounterOrdersError;
       if (!(encounterOrders??[]).length) return denied(403);
-      if (!(encounterOrders??[]).some(order=>purchasedAccess(order).active)) return NextResponse.json(
+      const schedule=await getEncounterSchedule(encounter.id);
+      if (!(encounterOrders??[]).some(order=>purchasedEncounterAccess(order,schedule).active)) return NextResponse.json(
         {error:"O período de acesso ao e-book incluído no encontro foi encerrado."},
         {status:403,headers:{"Cache-Control":"no-store"}}
       );

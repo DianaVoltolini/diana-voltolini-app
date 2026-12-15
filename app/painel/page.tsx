@@ -6,6 +6,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { fiscalDate, getFiscalAccess, shiftFiscalDate } from "@/lib/fiscal/subscription-access";
 import { purchasedAccess, ebookAccessDateLabel, bestPurchasedOrder } from "@/lib/ebooks/access";
 import { EBOOK_PRODUCT_CODE, getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
+import {purchasedEncounterAccess,encounterDetailHref,encounterHours} from "@/lib/encounters/access";
+import {getEncounterSchedules} from "@/lib/encounters/schedules";
 import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 import styles from "./dashboard.module.css";
 import CustomerIcon, {type CustomerIconName} from "./customer-icon";
@@ -91,7 +93,7 @@ export default async function PainelPage() {
   if (error || !uid) redirect("/login");
 
   const db = getSupabaseAdmin();
-  const [{ data: profile }, { data: diagnostics }, { data: analyses }, ebook, fiscal] = await Promise.all([
+  const [{ data: profile }, { data: diagnostics }, { data: analyses }, , fiscal] = await Promise.all([
     db.from("profiles").select("full_name").eq("id", uid).maybeSingle(),
     db.from("diagnostics").select("id,code,status").eq("user_id", uid).order("created_at", { ascending: false }).limit(30),
     db.from("fiscal_analysis_requests").select("id,protocol,status").eq("user_id", uid)
@@ -153,16 +155,28 @@ export default async function PainelPage() {
     });
   }
 
-  if (ebook.hasEncounterOrder) {
-    cards.push({
-      category: "encounter",
-      title: "Reforma Tributária na Prática",
-      status: "Inscrição confirmada",
-      detail: "Encontro ao vivo pelo Google Meet",
-      date: "21/01/2027 · 19h30 às 21h (horário de Brasília)",
-      href: "/painel/encontro-online",
-      action: "Ver detalhes do encontro",
-    });
+  const {data:eventLinks,error:eventLinksError}=await db.from("commerce_v2_products")
+    .select("sales_product_id").eq("product_type","online_event").not("sales_product_id","is",null);
+  if(eventLinksError)throw eventLinksError;
+  const eventIds=(eventLinks??[]).map(row=>row.sales_product_id);
+  if(eventIds.length){
+    const [{data:events,error:eventError},{data:eventOrders,error:eventOrdersError}]=await Promise.all([
+      db.from("products").select("id,code,name").in("id",eventIds),
+      db.from("orders").select("id,product_id,paid_at,created_at,access_days").eq("user_id",uid).eq("status","paid")
+        .not("paid_at","is",null).in("product_id",eventIds).limit(100),
+    ]);
+    if(eventError||eventOrdersError)throw eventError??eventOrdersError;
+    const schedules=await getEncounterSchedules(events??[]);
+    for(const order of eventOrders??[]){
+      const event=events?.find(p=>p.id===order.product_id);
+      const schedule=schedules.get(order.product_id);
+      if(!event||schedule&&!purchasedEncounterAccess(order,schedule).active)continue;
+      cards.push({id:order.id,category: "encounter",title:event.name,
+        status:schedule?"Inscrição confirmada":"Data a confirmar",
+        detail:"Encontro ao vivo",
+        date:schedule?schedule.event_date.split("-").reverse().join("/")+" · "+encounterHours(schedule)+" (horário de Brasília)":undefined,
+        href:encounterDetailHref(order.id),action:"Ver detalhes do encontro"});
+    }
   }
 
   cards.push(...ebookCards);

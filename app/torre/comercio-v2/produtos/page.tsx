@@ -3,16 +3,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
-import { saveEncounterAccessLink } from "./actions";
+import {getEncounterSchedules} from "@/lib/encounters/schedules";
+import { saveEncounterAccessLink,saveEncounterSchedule } from "./actions";
 import css from "../commercial.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Produtos | Área Comercial" };
-type Query = { salvo?: string; erro?: string; excluido?: string; linkSalvo?: string; tipo?: string };
+type Query = { salvo?: string; erro?: string; excluido?: string; linkSalvo?: string; agendaSalva?: string; tipo?: string };
 type Product = { id:string; code:string; name:string; product_type:string; pricing_mode:string; created_at:string };
 type Assignment = { product_id:string; material_id:string; release_mode:string; release_date:string|null };
 type Material = { id:string; title:string; available_to_student:boolean };
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
 const errors:Record<string,string> = {
+  agenda_encontro:"Informe data e horários válidos (término após o início).",
+  salvar_agenda_encontro:"Não foi possível salvar a agenda. Confira se a migração do banco foi aplicada.",
   link_encontro:"Informe um link válido do Google Meet ou Google Agenda.",
   salvar_link_encontro:"Não foi possível salvar o link do encontro.",
   validacao:"Confira os campos obrigatórios.", url:"Informe uma URL HTTPS válida.",
@@ -39,6 +42,7 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
   const filtered = products.filter(product => q.tipo === "servicos" ? product.product_type === "service" :
     q.tipo === "produtos" ? product.product_type !== "service" : true);
   const linksByProduct = new Map((links.data ?? []).map(link => [link.product_id, link.url]));
+  const schedules=await getEncounterSchedules(encounters.data??[]);
   const names=new Map(((m.data??[]) as Material[]).map(x=>[x.id,x]));
   return <main className={css.page}>
     <header className={css.header}>
@@ -90,17 +94,31 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
       <p className={css.note}>A lista mostra apenas materiais com liberação configurada em Produtos → Configurar entregas. Os materiais associados na Biblioteca podem ainda não estar programados para liberação.</p>
     </section>}
     <section className={css.section} id="links-encontros">
-      <h2>Links dos encontros online</h2>
+      <h2>Agenda e links dos encontros online</h2>
+      <p className={css.note}>Cadastre a data e o horário de cada encontro. O prazo contratado de acesso aos materiais começa na data do evento, e a liberação antecipada continua conforme a programação.</p>
+      {q.agendaSalva==="1"&&<p role="status" className={css.message}>Agenda atualizada.</p>}
       <p className={css.note}>Cole o link do Google Meet ou do Google Agenda. Deixe o campo vazio e salve para retirar o acesso.</p>
       {q.linkSalvo==="1" && <p role="status" className={css.message}>Link do encontro atualizado.</p>}
       {encounters.error || links.error ? <p role="alert" className={css.error}>Não foi possível consultar os links dos encontros.</p> :
-        (encounters.data ?? []).map(event => <form key={event.id} action={saveEncounterAccessLink} className={css.form}>
+        (encounters.data ?? []).map(event => <div key={event.id}>
+          <h3>{event.name} ({event.code})</h3>
+          <form action={saveEncounterSchedule} className={css.form}>
+            <input type="hidden" name="product_id" value={event.id}/>
+            <label htmlFor={`date-${event.id}`}>Data do encontro</label>
+            <input id={`date-${event.id}`} name="event_date" type="date" required defaultValue={schedules.get(event.id)?.event_date??""}/>
+            <label htmlFor={`start-${event.id}`}>Início (Brasília)</label>
+            <input id={`start-${event.id}`} name="starts_at" type="time" required defaultValue={schedules.get(event.id)?.starts_at.slice(0,5)??""}/>
+            <label htmlFor={`end-${event.id}`}>Término (Brasília)</label>
+            <input id={`end-${event.id}`} name="ends_at" type="time" required defaultValue={schedules.get(event.id)?.ends_at.slice(0,5)??""}/>
+            <button type="submit" className={css.button}>Salvar agenda</button>
+          </form>
+          <form action={saveEncounterAccessLink} className={css.form}>
           <input type="hidden" name="product_id" value={event.id} />
-          <label htmlFor={`link-${event.id}`}>{event.name} ({event.code})</label>
+          <label htmlFor={`link-${event.id}`}>Link de participação</label>
           <input id={`link-${event.id}`} name="encounter_url" type="url" maxLength={500}
             defaultValue={linksByProduct.get(event.id) ?? ""} />
           <button type="submit" className={css.button}>Salvar link da aula</button>
-        </form>)}
+        </form></div>)}
       {!encounters.error && !encounters.data?.length && <p>Nenhum encontro cadastrado para venda.</p>}
     </section>
   </main>;
