@@ -14,6 +14,12 @@ const paths = {
   arrow: "M4 12h15m-6-6 6 6-6 6",
   download: "M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5",
   shield: "m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6zM9 12l2 2 4-4",
+  lock: "M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4M12 15v2",
+  sheet: "M5 3h14v18H5z M5 8h14M5 13h14M12 8v13",
+  checklist: "M5 5h14v16H5z M9 3h6v4H9z M8 11l2 2 3-3M8 17l2 2 3-3M15 12h2M15 18h2",
+  presentation: "M3 4h18v13H3zM12 17v4M8 21l4-4 4 4M7 13l4-4 3 3 3-4",
+  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6",
+  close: "M6 6l12 12M18 6 6 18",
   diagnostic: "M5 4h14v16H5z M8 9h8M8 13h4M8 17h8",
 };
 

@@ -27,6 +27,10 @@ on:
       - "tests/encounter-page-visual-parity.test.mjs"
       - "tests/customer-panel-approved-design.test.mjs"
       - "tests/customer-panel-shared-style.test.mjs"
+      - "tests/customer-material-library.test.mjs"
+      - "tests/customer-material-preview-access.test.mjs"
+      - "lib/customer/**"
+      - "app/api/fiscal-analysis/files/**"
       - "tests/fiscal-analysis-sidebar-purchase-link.test.mjs"
       - "app/painel/customer-sidebar.module.css"
       - "app/painel/dashboard.module.css"
@@ -60,6 +64,7 @@ jobs:
       - run: node --test tests/individual-ebook-encounter-products.test.mjs
       - run: node --test tests/encounter-page-visual-parity.test.mjs
       - run: node --test tests/customer-panel-approved-design.test.mjs tests/customer-panel-shared-style.test.mjs
+      - run: node --test tests/customer-material-library.test.mjs tests/customer-material-preview-access.test.mjs
       - run: node --test tests/fiscal-analysis-sidebar-purchase-link.test.mjs
       - run: node --test tests/commerce-v2-student-materials.test.mjs
       - run: node --test tests/commerce-v2-material-eligibility.test.mjs

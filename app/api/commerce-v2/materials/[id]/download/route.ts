@@ -15,6 +15,7 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
   if(authError||!identity.user?.id)return fail(401,"Entre na Área do Cliente para acessar o material.");
   const {id}=await params;
   const orderId=request.nextUrl.searchParams.get("pedido")??"";
+  const mode=request.nextUrl.searchParams.get("mode");
   if(!uuid.test(id)||!uuid.test(orderId))return fail(404,"Material não encontrado.");
   try{
     const db=getSupabaseAdmin();
@@ -28,16 +29,29 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
     const allowed=available.find(item=>item.id===id && item.isReleased);
     if(!allowed)return fail(403,"Material não liberado ou prazo de acesso encerrado.");
     const {data:file,error:fileError}=await db.from("commerce_v2_materials")
-      .select("storage_path,file_mime,original_filename")
+      .select("storage_path,file_mime,original_filename,cover_path")
       .eq("id",id).eq("is_archived",false).eq("available_to_student",true)
       .maybeSingle();
     if(fileError)throw fileError;
     if(!file?.storage_path)return fail(404,"Arquivo indisponível.");
+    // Cover and inline PDF are subject to the exact same auth/order/schedule
+    // checks as the download. Never accept a path or bucket from the client.
+    if(mode==="cover"){
+      if(!file.cover_path||!/^covers\/[0-9a-f-]+\.(png|jpg|webp)$/i.test(file.cover_path))
+        return fail(404,"Capa indisponível.");
+      const {data:cover,error:coverError}=await db.storage.from("commerce-v2-materials")
+        .createSignedUrl(file.cover_path,60);
+      if(coverError||!cover?.signedUrl)return fail(404,"Capa indisponível.");
+      return NextResponse.redirect(cover.signedUrl,{status:303,headers:{
+        "Cache-Control":"private,no-store","Referrer-Policy":"no-referrer"
+      }});
+    }
+    if(mode==="view"&&file.file_mime!=="application/pdf")return fail(415,"A visualização é disponível apenas para PDF.");
     const name=(file.original_filename??allowed.title)
       .replace(/[^a-zA-Z0-9À-ÿ _.-]/g,"").trim().slice(0,130)||"material";
     // Bucket privado configurado na biblioteca V2; jamais aceitar bucket da URL.
     const {data:signed,error:signError}=await db.storage
-      .from("commerce-v2-materials").createSignedUrl(file.storage_path,60,{download:name});
+      .from("commerce-v2-materials").createSignedUrl(file.storage_path,60,{download:mode==="view"?undefined:name});
     if(signError||!signed?.signedUrl)throw signError??new Error("Falha no arquivo");
     return NextResponse.redirect(signed.signedUrl,{status:303,headers:{
       "Cache-Control":"private,no-store","Referrer-Policy":"no-referrer"

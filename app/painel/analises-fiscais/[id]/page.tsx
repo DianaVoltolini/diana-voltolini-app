@@ -9,6 +9,8 @@ import {FiscalContractScope} from "../FiscalContractScope";
 import {submitFiscalComplementary} from "../complementary-action";
 import {FISCAL_UFS,FISCAL_REGIMES} from "@/lib/fiscal/analysis-complementary";
 import FiscalAnalysisReport from "@/components/fiscal-analysis-report";
+import MaterialLibrary from "../../material-library";
+import {materialFormat,type MaterialEntry} from "@/lib/customer/material-library";
 import styles from "./service.module.css";
 
 export const metadata:Metadata={title:"Análise Fiscal Individual | Diana Voltolini",robots:{index:false,follow:false}};
@@ -104,14 +106,12 @@ export default async function FiscalClientService({params,searchParams}:Props){
   </section>}
 
   {delivered&&!fileError&&<section className={styles.panel}>
-   <div className={styles.sectionHead}><h2>Entrega da análise</h2>
-    <span className={styles.soft}>Documento disponível</span>
-   </div>
-   <ul className={styles.list}>{deliveries.map(file=><li className={styles.fileRow} key={file.id}>
-     <div><a href={"/api/fiscal-analysis/files/"+file.id}>{file.original_filename}</a>
-      <span className={styles.meta}>{date(file.created_at)} · {Math.ceil(file.size_bytes/1024)} KB</span></div>
-     <a className={styles.secondary} href={"/api/fiscal-analysis/files/"+file.id}>Abrir documento</a>
-    </li>)}</ul>
+   <MaterialLibrary title="Entrega da análise" entries={deliveries.map((file):MaterialEntry=>{
+     const href="/api/fiscal-analysis/files/"+file.id;
+     return {id:file.id,title:file.original_filename,category:"report",format:materialFormat(file.media_type),
+       detail:date(file.created_at)+" · "+Math.ceil(file.size_bytes/1024)+" KB",publicationDate:file.created_at,
+       available:true,downloadHref:href,...(file.media_type==="application/pdf"?{previewHref:href+"?mode=view"}:{})};
+   })}/>
   </section>}
 
   {reportError&&completed&&<p className={styles.error}>Não foi possível consultar a análise publicada.</p>}

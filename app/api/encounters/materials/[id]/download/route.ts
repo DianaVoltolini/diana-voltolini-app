@@ -39,10 +39,12 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
     const filename=(material.title||"material-do-encontro")
       .replace(/[^a-zA-Z0-9À-ÿ _.-]/g,"").trim().slice(0,95)||"material";
     const extension=material.storage_path.split(".").pop()?.toLowerCase();
+    const view=request.nextUrl.searchParams.get("mode")==="view";
+    if(view&&extension!=="pdf")return invalid(415,"A visualização é disponível apenas para PDF.");
     const safeExtension=extension&&/^(pdf|xlsx|xls|csv|docx|pptx|zip)$/.test(extension)?extension:"pdf";
     const safeName=filename.toLowerCase().endsWith("."+safeExtension)?filename:filename+"."+safeExtension;
     const {data:signed,error:storageError}=await db.storage.from(material.storage_bucket)
-      .createSignedUrl(material.storage_path,60,{download:safeName});
+      .createSignedUrl(material.storage_path,60,{download:view?undefined:safeName});
     if(storageError||!signed?.signedUrl)throw storageError??new Error("Arquivo indisponível.");
     return NextResponse.redirect(signed.signedUrl,{status:303,headers:{
       "Cache-Control":"no-store, private","Referrer-Policy":"no-referrer"
