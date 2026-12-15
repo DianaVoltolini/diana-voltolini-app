@@ -5,12 +5,14 @@ import {requireAdmin} from "@/lib/auth/require-admin";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {saveStudentDelivery,removeStudentDelivery,linkSalesProduct,setStudentDeliveryActive} from "./actions";
 import css from "../../commercial.module.css";
+import MaterialCard,{Pencil,type MaterialSummary} from "../material-card";
+import styles from "../products.module.css";
 
 export const metadata:Metadata={title:"Materiais para entrega | Produtos V2"};
 export const dynamic="force-dynamic";
-type Query={produto?:string;salvo?:string;removido?:string;vinculado?:string;ativado?:string;desativado?:string;erro?:string};
+type Query={produto?:string;salvo?:string;removido?:string;vinculado?:string;ativado?:string;desativado?:string;erro?:string;editarMaterial?:string};
 type Product={id:string;name:string;code:string;sales_product_id:string|null;student_delivery_active:boolean};
-type Material={id:string;title:string;category:string;product_id:string};
+type Material=MaterialSummary & {storage_path:string|null};
 type Assignment={material_id:string;release_mode:string;release_date:string|null};
 
 export default async function DeliveryMaterials({searchParams}:{searchParams:Promise<Query>}){
@@ -23,9 +25,8 @@ export default async function DeliveryMaterials({searchParams}:{searchParams:Pro
   const selected=catalog.find(p=>p.id===query.produto)??null;
   const [{data:materials,error:materialsError},{data:linked,error:linkedError},
     {data:eligibilities,error:eligibilityError},{data:salesProducts,error:salesError}]=await Promise.all([
-    db.from("commerce_v2_materials").select("id,title,category,product_id")
-      .eq("is_archived",false).eq("available_to_student",true)
-      .not("storage_path","is",null).order("title").limit(500),
+    db.from("commerce_v2_materials").select("id,title,category,original_filename,is_archived,available_to_student,storage_path")
+      .order("title").limit(500),
     selected?db.from("commerce_v2_product_materials")
       .select("material_id,release_mode,release_date").eq("product_id",selected.id)
       :Promise.resolve({data:[] as Assignment[],error:null}),
@@ -35,9 +36,13 @@ export default async function DeliveryMaterials({searchParams}:{searchParams:Pro
     db.from("products").select("id,code,name").order("name").limit(300),
   ]);
   const allowedIds=new Set((eligibilities??[]).map(row=>row.material_id));
-  const eligible=((materials??[]) as Material[]).filter(material=>allowedIds.has(material.id));
+  const catalogMaterials=(materials??[]) as Material[];
+  const eligible=catalogMaterials.filter(material=>allowedIds.has(material.id)&&!material.is_archived&&material.available_to_student&&Boolean(material.storage_path));
+  const materialById=new Map(catalogMaterials.map(material=>[material.id,material]));
   const assignments=(linked??[]) as Assignment[];
   const activeMaterialIds=new Set(assignments.map(item=>item.material_id));
+  const scheduledById=new Map(assignments.map(item=>[item.material_id,item]));
+  const selectedIds=[...new Set([...allowedIds,...activeMaterialIds])];
   const errors=Boolean(productsError||materialsError||linkedError||eligibilityError||salesError);
 
   return <main className={css.page}>
@@ -57,8 +62,8 @@ export default async function DeliveryMaterials({searchParams}:{searchParams:Pro
     {query.vinculado==="1"&&<p className={css.message} role="status">Produto de vendas vinculado. A entrega permanece desativada.</p>}
     {query.ativado==="1"&&<p className={css.message} role="status">Entrega V2 ativada para este produto.</p>}
     {query.desativado==="1"&&<p className={css.message} role="status">Entrega V2 desativada para este produto.</p>}
-    {query.salvo==="1"&&<p className={css.message} role="status">Material vinculado ao produto.</p>}
-    {query.removido==="1"&&<p className={css.message} role="status">Vínculo removido.</p>}
+    {query.salvo==="1"&&<p className={css.message} role="status">Programação de liberação salva.</p>}
+    {query.removido==="1"&&<p className={css.message} role="status">Programação de liberação removida.</p>}
     {query.erro&&<p className={css.error} role="alert">Não foi possível salvar. Confira o produto, o arquivo e a data de liberação.</p>}
     <section className={css.section}>
       <h2>Selecionar produto</h2>
@@ -73,6 +78,39 @@ export default async function DeliveryMaterials({searchParams}:{searchParams:Pro
       </form>
     </section>
     {selected&&!errors&&<>
+      <section className={css.section}>
+        <div className={styles.productHeader}>
+          <div><h2>{selected.name}</h2><p className={css.note}>Código Produto Bling: {selected.code} · Entrega {selected.student_delivery_active?"ativa":"desativada"}</p></div>
+          <Link className={css.secondary} href={`/torre/comercio-v2/produtos/novo?editar=${selected.id}#materiais`}>Alterar seleção de materiais</Link>
+        </div>
+        <h3>Materiais selecionados ({selectedIds.length})</h3>
+        <div className={styles.materialGrid}>{selectedIds.map(id=>{
+          const material=materialById.get(id),schedule=scheduledById.get(id),canEdit=eligible.some(m=>m.id===id);
+          return <div key={id} id={"material-"+id} className={styles.deliveryEditor}>
+            <MaterialCard material={material} schedule={schedule}/>
+            {canEdit?<details open={query.editarMaterial===id}>
+              <summary><Pencil/> {schedule?"Editar liberação":"Programar liberação"}</summary>
+              <form action={saveStudentDelivery} className={css.form}>
+                <input type="hidden" name="productId" value={selected.id}/>
+                <input type="hidden" name="materialId" value={id}/>
+                <label>Quando liberar<select name="releaseMode" defaultValue={schedule?.release_mode??"after_payment"}>
+                  <option value="after_payment">Após confirmação do pagamento</option>
+                  <option value="scheduled">Em data programada</option>
+                </select></label>
+                <label>Data de liberação (para data programada)<input type="date" name="releaseDate" defaultValue={schedule?.release_date??""}/></label>
+                <button type="submit">Salvar liberação</button>
+              </form>
+            </details>:<p className={css.note}>Confira o arquivo e a disponibilidade na Biblioteca antes de programar a liberação.</p>}
+            {schedule&&<form action={removeStudentDelivery}>
+              <input type="hidden" name="productId" value={selected.id}/>
+              <input type="hidden" name="materialId" value={id}/>
+              <button type="submit" className={css.secondary}>Remover programação</button>
+            </form>}
+          </div>;
+        })}</div>
+        {!selectedIds.length&&<p className={css.note}>Nenhum material selecionado. Use Alterar seleção de materiais para incluir arquivos da Biblioteca.</p>}
+        <p className={css.note}>A liberação programada começa às 00h no horário de Brasília e depende de pagamento confirmado e prazo de acesso válido. Alterar uma programação de entrega ativa afeta os clientes deste produto; remover a programação não exclui o arquivo da Biblioteca.</p>
+      </section>
       <section className={css.section}>
         <h2>Integração com o produto vendido</h2>
         <p className={css.note}>Para evitar entregas incorretas, somente é permitido vincular o mesmo código nos dois cadastros. A liberação está desligada por padrão.</p>
@@ -95,57 +133,6 @@ export default async function DeliveryMaterials({searchParams}:{searchParams:Pro
             {selected.student_delivery_active?"Desativar entrega aos clientes":"Ativar entrega aos clientes"}
           </button></div>
         </form>
-      </section>
-      <section className={css.section}>
-        <h2>Materiais vinculados a {selected.name}</h2>
-        <div className={css.tableScroll}>
-          <table className={css.table}>
-            <thead><tr><th>Material</th><th>Liberação</th><th>Ações</th></tr></thead>
-            <tbody>
-              {assignments.map(item=>{
-                const material=eligible.find(m=>m.id===item.material_id);
-                return <tr key={item.material_id}>
-                  <td><strong>{material?.title??"Material indisponível"}</strong></td>
-                  <td>{item.release_mode==="after_payment"?"Imediatamente após confirmação do pagamento":
-                    item.release_date?"A partir de "+item.release_date.split("-").reverse().join("/"):"Data inválida"}</td>
-                  <td><form action={removeStudentDelivery}>
-                    <input type="hidden" name="productId" value={selected.id}/>
-                    <input type="hidden" name="materialId" value={item.material_id}/>
-                    <button type="submit" className={css.secondary}>Remover vínculo</button>
-                  </form></td>
-                </tr>;
-              })}
-              {!assignments.length&&<tr><td colSpan={3}>Nenhum material selecionado para este produto.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section className={css.section}>
-        <h2>Adicionar material da Biblioteca</h2>
-        <p className={css.note}>São listados apenas materiais vinculados a este produto na Biblioteca, ativos, com arquivo e com “Disponível para aluno: Sim”.</p>
-        <form action={saveStudentDelivery} className={css.form}>
-          <input type="hidden" name="productId" value={selected.id}/>
-          <label>Material
-            <select name="materialId" required defaultValue="">
-              <option value="" disabled>Selecione um material</option>
-              {eligible.map(m=><option value={m.id} key={m.id}>
-                {m.title}{activeMaterialIds.has(m.id)?" (já vinculado — atualizar configuração)":""}
-              </option>)}
-            </select>
-          </label>
-          <label>Quando liberar
-            <select name="releaseMode" defaultValue="after_payment">
-              <option value="after_payment">Imediatamente após confirmação do pagamento</option>
-              <option value="scheduled">Em data programada</option>
-            </select>
-          </label>
-          <label>Data de liberação (preencher apenas para data programada)
-            <input name="releaseDate" type="date"/>
-          </label>
-          <p className={css.note}>Para data programada, será utilizada a data civil em Brasília, a partir de 00h. A entrega sempre depende de pedido pago e de prazo de acesso válido.</p>
-          <div><button type="submit" disabled={!eligible.length}>Salvar material para entrega</button></div>
-        </form>
-        {!eligible.length&&<p className={css.note}>Não há materiais elegíveis para este produto. <Link href="/torre/biblioteca/materiais">Acesse a Biblioteca</Link>, marque “Disponível para aluno” e selecione este produto.</p>}
       </section>
     </>}
   </main>;

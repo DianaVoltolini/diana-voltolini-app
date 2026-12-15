@@ -7,6 +7,8 @@ import { saveCommerceV2Product, prepareCommerceSale, saveCommerceBlingId, setCom
 import css from "../../commercial.module.css";
 import PricingModeFields from "./PricingModeFields";
 import MoneyInput from "./MoneyInput";
+import MaterialCard,{Pencil} from "../material-card";
+import styles from "../products.module.css";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
@@ -46,16 +48,18 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
   const sale = product?.sales_product_id ? await db.from("products").select("code,active,checkout_enabled,bling_product_id").eq("id",product.sales_product_id).maybeSingle() : null;
+  const canManageBling=Boolean(product&&!sale?.error&&(sale?.data||(!product.sales_product_id&&product.pricing_mode==="catalog")));
   const acceptsMaterials = !product || product.product_type !== "service";
   const materialData = acceptsMaterials ? await Promise.all([
-    db.from("commerce_v2_materials").select("id,title,is_archived,available_to_student").order("title").limit(500),
+    db.from("commerce_v2_materials").select("id,title,category,original_filename,is_archived,available_to_student").order("title").limit(500),
     product ? db.from("commerce_v2_material_product_eligibility").select("material_id").eq("product_id", product.id) : Promise.resolve({data:[],error:null}),
     product ? db.from("commerce_v2_product_materials").select("material_id,release_mode,release_date").eq("product_id", product.id) : Promise.resolve({data:[],error:null}),
   ]) : null;
   const [catalog, links, schedules] = materialData ?? [];
   const linkedIds = new Set<string>(links?.data?.map(link => link.material_id));
   const scheduleByMaterial = new Map(schedules?.data?.map(row => [row.material_id, row]));
-  const linked = (catalog?.data ?? []).filter(material => linkedIds.has(material.id));
+  const selectedIds = new Set([...linkedIds,...scheduleByMaterial.keys()]);
+  const materialsById = new Map((catalog?.data ?? []).map(material=>[material.id,material]));
   const choices = (catalog?.data ?? []).filter(material => !material.is_archived || linkedIds.has(material.id));
   const materialsReady = acceptsMaterials && !catalog?.error && !links?.error && !schedules?.error &&
     [...linkedIds].every(id=>choices.some(material=>material.id===id));
@@ -76,15 +80,29 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     {result?.error&&<p role="alert" className={css.error}>Falha ao consultar o produto. Nenhuma alteração foi realizada.</p>}
     {q.editar&&!product&&!result?.error&&<p className={css.error}>Produto não encontrado. Nenhuma alteração foi realizada.</p>}
     {(!q.editar||product)&&<section className={css.section}>
+      {canManageBling && product && <form id="bling-product-form" action={sale?.data ? saveCommerceBlingId : prepareCommerceSale}>
+        <input type="hidden" name="id" value={product.id}/>
+      </form>}
+      {q.bling==="1" && <p role="status" className={css.message}>ID Bling salvo.</p>}
+      {q.comercial==="1" && <p role="status" className={css.message}>Cadastro comercial vinculado. Nenhuma venda foi ativada.</p>}
       <form action={saveCommerceV2Product} className={`${css.form} ${css.formWide}`}>
         <input type="hidden" name="id" value={product?.id??""}/>
-        <div className={css.formRowTriple}>
+        <div className={styles.editorIdentity}>
           <label>Tipo de produto<select name="product_type" defaultValue={product?.product_type??"online_event"}>
             {Object.entries(types).map(([key,label])=><option key={key} value={key}>{label}</option>)}
           </select></label>
-          <label>Código interno<input name="code" required maxLength={60} minLength={3} pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,59}" placeholder="EX: ENC-RT-2027-001" defaultValue={product?.code??""}/></label>
-          <label>Nome do produto<input name="name" required minLength={3} maxLength={180} placeholder="Nome do produto" defaultValue={product?.name??""}/></label>
+          <label>Código Produto Bling<input name="code" required maxLength={60} minLength={3} pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,59}" placeholder="EX: ENC-RT-2027-001" defaultValue={product?.code??""}/></label>
+          <div>
+            <label htmlFor="bling-product-id">ID do produto no Bling</label>
+            {canManageBling ? <div className={styles.blingRow}>
+              <input id="bling-product-id" form="bling-product-form" name="bling_product_id" inputMode="numeric" pattern="[1-9][0-9]{0,15}" maxLength={16} required defaultValue={sale?.data?.bling_product_id??""}/>
+              <button type="submit" form="bling-product-form" title={sale?.data?"Salvar ID Bling":"Preparar cadastro de venda"} aria-label={sale?.data?"Salvar ID Bling":"Preparar cadastro de venda"}>{sale?.data?"Salvar":"Vincular"}</button>
+            </div> : <input id="bling-product-id" value={sale?.error||product?.sales_product_id?"Consulta indisponível":product?.pricing_mode==="individual"?"Serviço por proposta":"Disponível após salvar o cadastro"} readOnly/>}
+            {product && !sale?.data && !sale?.error && product.pricing_mode==="catalog" && <small className={css.note}>Salve os preços primeiro; Vincular prepara a venda sem ativar pagamentos.</small>}
+            {sale?.data&&<small className={css.note}>O botão Salvar atualiza apenas o ID. Salve o produto antes de editar o vínculo.</small>}
+          </div>
         </div>
+        <label>Nome do produto<input name="name" required minLength={3} maxLength={180} placeholder="Nome do produto" defaultValue={product?.name??""}/></label>
         <label>Descrição<textarea name="description" rows={5} maxLength={8000} defaultValue={product?.description??""}/></label>
         <label>Prazo de acesso (dias)<input name="access_days" type="number" min={0} max={36500} step={1} defaultValue={product?.access_days??""} readOnly={product?.code==="ASSINATURA-FISCAL-001"}/><small>0 = sem expiração; vazio = não configurado. Fiscal na Prática mantém a renovação própria. Campo em preparação: ainda não altera acessos.</small></label>
         <label>Descrição da entrega<textarea name="delivery_description" rows={3} maxLength={4000} defaultValue={product?.delivery_description??""}/></label>
@@ -108,17 +126,26 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
           <p className={css.note}>Para cadastrar promoção, informe o valor promocional e as duas datas. Para produtos conectados, o preço vigente será consultado pelo checkout. Não habilita vendas automaticamente.</p>
         </> : <p role="alert" className={css.error}>Não foi possível consultar uma oferta única. Os preços permanecerão inalterados.</p>}
         </PricingModeFields>
+        {product && acceptsMaterials && <section id="materiais-selecionados">
+          <div className={styles.productHeader}><h2>Materiais selecionados ({selectedIds.size})</h2><Link className={css.secondary} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}`}>Configurar entregas</Link></div>
+          {catalog?.error || links?.error || schedules?.error ? <p className={css.error}>Não foi possível consultar todos os materiais.</p> :
+          selectedIds.size ? <div className={styles.materialGrid}>{[...selectedIds].map(id=><MaterialCard key={id} material={materialsById.get(id)} schedule={scheduleByMaterial.get(id)}>
+            <Link className={css.actionIcon} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}&editarMaterial=${id}#material-${id}`} title="Editar liberação" aria-label={`Editar liberação de ${materialsById.get(id)?.title??"material"}`}><Pencil/></Link>
+          </MaterialCard>)}</div> : <p className={css.note}>Nenhum material selecionado.</p>}
+        </section>}
         {acceptsMaterials && <fieldset className={css.materialChoices} id="materiais">
           <legend>Quais materiais fazem parte deste produto?</legend>
           <p className={css.note}>Opcional. Marque os materiais da Biblioteca. Os vínculos serão atualizados também em Meus Materiais ao salvar. Desmarcar retira a programação de entrega deste produto.</p>
           {materialsReady ? <>
             <input type="hidden" name="manage_materials" value="yes"/>
             {[...linkedIds].map(id=><input key={id} type="hidden" name="original_material_ids" value={id}/>)}
+            <details open={!product}><summary>{product?"Alterar seleção de materiais":"Selecionar materiais da Biblioteca"}</summary>
             {choices.map(material=><label key={material.id}>
               <input type="checkbox" name="eligible_material_ids" value={material.id} defaultChecked={linkedIds.has(material.id)}/>
               <span>{material.title}{material.is_archived?" (arquivado)":!material.available_to_student?" (indisponível para aluno)":""}</span>
             </label>)}
             {!choices.length && <p className={css.note}>Nenhum material disponível na Biblioteca.</p>}
+            </details>
           </> : <p role="alert" className={css.error}>Não foi possível consultar todos os vínculos. Os materiais permanecerão inalterados.</p>}
         </fieldset>}
         <div className={css.actions}><button type="submit">Salvar produto</button><Link className={css.secondary} href="/torre/comercio-v2/produtos">Cancelar</Link></div>
@@ -128,15 +155,8 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     {product && <section className={css.section}>
       <h2>Preparação comercial</h2>
       {q.checkout && <p role="status" className={css.message}>{q.checkout==="on"?"Checkout habilitado.":"Novas vendas desabilitadas."}</p>}
-      {q.bling==="1" && <p role="status" className={css.message}>ID Bling salvo.</p>}
-      {q.comercial==="1" && <p role="status" className={css.message}>Cadastro comercial vinculado. Nenhuma venda foi ativada.</p>}
       {sale?.error ? <p className={css.error}>Não foi possível consultar a integração comercial.</p> : sale?.data ? <>
         <p>Cadastro comercial: {sale.data.code}</p>
-        <form action={saveCommerceBlingId} className={css.form}>
-          <input type="hidden" name="id" value={product.id}/>
-          <label>ID do produto no Bling<input name="bling_product_id" inputMode="numeric" pattern="[1-9][0-9]{0,15}" maxLength={16} required defaultValue={sale.data.bling_product_id??""}/></label>
-          <div className={css.actions}><button type="submit">Salvar ID Bling</button></div>
-        </form>
         <p>Checkout: {sale.data.active && sale.data.checkout_enabled && sale.data.bling_product_id ? "Habilitado" : "Ainda não liberado"}</p>
         <p className={css.note}>O preço vigente vem da oferta deste produto.</p>
         <a className={css.secondary} href={"https://dianavoltolini.com.br/checkout/"+encodeURIComponent(sale.data.code)} target="_blank" rel="noopener noreferrer">Abrir checkout</a>
@@ -147,29 +167,11 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
           <div className={css.actions}><button type="submit">{sale.data.checkout_enabled?"Desabilitar vendas":"Habilitar vendas"}</button></div>
           <p className={css.note}>Desabilitar novas vendas não altera os acessos já concedidos.</p>
         </form>}
-      </> : product.pricing_mode==="catalog" ? <form action={prepareCommerceSale} className={css.form}>
-        <input type="hidden" name="id" value={product.id}/>
-        <label>ID do produto no Bling<input name="bling_product_id" inputMode="numeric" pattern="[1-9][0-9]{0,15}" maxLength={16} required/></label>
-        <p className={css.note}>Cria o cadastro de venda vinculado ao checkout existente, sem habilitar pagamentos. Salve primeiro os preços e materiais.</p>
-        <div className={css.actions}><button type="submit">Preparar cadastro de venda</button></div>
-      </form> : <p className={css.note}>Serviço por proposta individual. O fluxo de proposta deve estar integrado antes da liberação comercial.</p>}
+      </> : product.pricing_mode==="catalog" ? <p className={css.note}>Informe o ID Bling nos campos superiores e clique em Vincular após salvar os preços.</p> : <p className={css.note}>Serviço por proposta individual. O fluxo de proposta deve estar integrado antes da liberação comercial.</p>}
     </section>}
     {history && <section className={css.section}><h2>Histórico de preços</h2>
       {history.error ? <p className={css.error}>Não foi possível consultar o histórico.</p> :
         <ol>{(history.data??[]).map(row=><li key={row.id}>Versão {row.version} · {new Date(row.saved_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · R$ {priceText(row.regular_price_cents)}{row.promotional_price_cents!==null?" · Promoção R$ "+priceText(row.promotional_price_cents):""}</li>)}</ol>}
-    </section>}
-    {product && acceptsMaterials && <section className={css.section}>
-      <h2>Materiais relacionados</h2>
-      {linked.length ? <div className={css.tableScroll}><table className={css.table}>
-        <thead><tr><th>Material</th><th>Liberação</th></tr></thead>
-        <tbody>{linked.map(material=>{
-          const scheduled=scheduleByMaterial.get(material.id);
-          const release=scheduled?.release_mode==="after_payment"?"Após pagamento confirmado":scheduled?.release_date?"A partir de "+scheduled.release_date.split("-").reverse().join("/"):"Sem programação";
-          return <tr key={material.id}><td>{material.title}</td><td>{material.is_archived?"Arquivado":!material.available_to_student?"Indisponível para aluno":release}</td></tr>;
-        })}</tbody>
-      </table></div> : <p className={css.note}>Nenhum material vinculado.</p>}
-      <p className={css.note}>Vincular não libera automaticamente os arquivos aos compradores.</p>
-      <Link className={css.secondary} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}`}>Configurar entregas</Link>
     </section>}
   </main>;
 }

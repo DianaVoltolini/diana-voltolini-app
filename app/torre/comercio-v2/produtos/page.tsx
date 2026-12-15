@@ -3,15 +3,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
+import MaterialCard,{Pencil,type MaterialSummary} from "./material-card";
+import styles from "./products.module.css";
 import {getEncounterSchedules} from "@/lib/encounters/schedules";
-import { saveEncounterAccessLink,saveEncounterSchedule } from "./actions";
+import {saveEncounterAccessLink,saveEncounterSchedule} from "./actions";
 import css from "../commercial.module.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Produtos | Área Comercial" };
 type Query = { salvo?: string; erro?: string; excluido?: string; linkSalvo?: string; agendaSalva?: string; tipo?: string };
-type Product = { id:string; code:string; name:string; product_type:string; pricing_mode:string; created_at:string };
+type Product = { id:string; code:string; name:string; product_type:string; pricing_mode:string; created_at:string; sales_product_id:string|null;student_delivery_active:boolean };
 type Assignment = { product_id:string; material_id:string; release_mode:string; release_date:string|null };
-type Material = { id:string; title:string; available_to_student:boolean };
+
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
 const errors:Record<string,string> = {
   agenda_encontro:"Informe data e horários válidos (término após o início).",
@@ -30,11 +32,12 @@ const errors:Record<string,string> = {
 export default async function ProductsV2({ searchParams }:{ searchParams:Promise<Query> }){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
-  const [p,a,m,e,encounters,links]=await Promise.all([
-    db.from("commerce_v2_products").select("id,code,name,product_type,pricing_mode,created_at").order("created_at",{ascending:false}).limit(500),
+  const [p,a,m,e,sales,encounters,links]=await Promise.all([
+    db.from("commerce_v2_products").select("id,code,name,product_type,pricing_mode,created_at,sales_product_id,student_delivery_active").order("created_at",{ascending:false}).limit(500),
     db.from("commerce_v2_product_materials").select("product_id,material_id,release_mode,release_date").limit(5000),
-    db.from("commerce_v2_materials").select("id,title,available_to_student").eq("is_archived",false).limit(5000),
+    db.from("commerce_v2_materials").select("id,title,category,original_filename,is_archived,available_to_student").limit(5000),
     db.from("commerce_v2_material_product_eligibility").select("product_id,material_id").limit(5000),
+    db.from("products").select("id,bling_product_id").limit(500),
     db.from("commerce_v2_products").select("id:sales_product_id,code,name").eq("product_type","online_event").not("sales_product_id","is",null).order("name").limit(500),
     db.from("encounter_access_links").select("product_id,url").limit(500),
   ]);
@@ -43,18 +46,19 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
     q.tipo === "produtos" ? product.product_type !== "service" : true);
   const linksByProduct = new Map((links.data ?? []).map(link => [link.product_id, link.url]));
   const schedules=await getEncounterSchedules(encounters.data??[]);
-  const names=new Map(((m.data??[]) as Material[]).map(x=>[x.id,x]));
+  const salesById=new Map((sales.data??[]).map(row=>[row.id,row]));
+  const names=new Map(((m.data??[]) as MaterialSummary[]).map(x=>[x.id,x]));
   return <main className={css.page}>
     <header className={css.header}>
       <div><p className={css.eyebrow}>TORRE · ÁREA COMERCIAL</p>
       <h1 className={css.title}>Meus Produtos</h1>
-      <p className={css.subtitle}>Consulte seus produtos e serviços. Os materiais dos produtos podem ser vinculados na edição.</p></div>
+      <p className={css.subtitle}>Consulte seus produtos, materiais selecionados e datas de liberação.</p></div>
       <Link className={css.button} href="/torre/comercio-v2/produtos/novo">+ Cadastrar Produto</Link>
     </header>
     {q.salvo==="1"&&<p className={css.message}>Produto salvo.</p>}
     {q.excluido==="1"&&<p role="status" className={css.message}>Produto excluído.</p>}
     {q.erro&&<p className={css.error}>{errors[q.erro]??"Não foi possível salvar."}</p>}
-    {(p.error||a.error||m.error||e.error)?<p className={css.error}>Não foi possível consultar o catálogo ou as entregas. Nenhum dado foi alterado.</p>:
+    {(p.error||a.error||m.error||e.error||sales.error)?<p className={css.error}>Não foi possível consultar o catálogo ou as entregas. Nenhum dado foi alterado.</p>:
     <section className={css.section}>
       <nav className={css.actions} aria-label="Filtrar catálogo">
         {[["", "Todos"], ["produtos", "Produtos"], ["servicos", "Serviços"]].map(([value, label]) => {
@@ -64,35 +68,36 @@ export default async function ProductsV2({ searchParams }:{ searchParams:Promise
         })}
       </nav>
       <h2>Cadastros ({filtered.length})</h2>
-      <div className={css.tableScroll}><table className={css.table}>
-        <thead><tr><th>Código</th><th>Produto</th><th>Tipo</th><th>Precificação</th><th>Materiais para entrega</th><th>Ações</th></tr></thead>
-        <tbody>{filtered.map(product=>{
-          const isService = product.product_type === "service";
+      <div className={styles.catalog}>{filtered.map(product=>{
+          const isService=product.product_type==="service";
           const included=assignments.filter(x=>x.product_id===product.id);
-          const eligible=(e.data??[]).filter(x=>x.product_id===product.id&&names.get(x.material_id)?.available_to_student);
-          return <tr key={product.id}>
-            <td>{product.code}</td><td><strong>{product.name}</strong></td>
-            <td>{types[product.product_type]??product.product_type}</td>
-            <td>{product.pricing_mode==="individual"?"Proposta individual":"Preço no cadastro"}</td>
-            <td>{isService ? "Atendimento próprio" : <>{included.length?<div style={{display:"grid",gap:6}}>{included.map(x=><div key={x.material_id}>
-              <strong>{names.get(x.material_id)?.title??"Material indisponível"}</strong>
-              <small>{x.release_mode==="after_payment"?"Após pagamento confirmado":x.release_date?"A partir de "+x.release_date.split("-").reverse().join("/"):"Data não definida"}</small>
-            </div>)}</div> : "Nenhuma entrega programada ainda"}
-            {eligible.length>0&&<div style={{marginTop:8}}><strong>{eligible.length} {eligible.length===1?"material disponível na Biblioteca":"materiais disponíveis na Biblioteca"}</strong>
-              <small>{eligible.map(x=>names.get(x.material_id)?.title).filter(Boolean).join(" · ")}</small></div>}
-            <small>Para liberar cada arquivo, clique em Configurar entregas.</small></>}</td>
-            <td><div className={css.actions}>
-              <Link className={css.actionIcon} href={"/torre/comercio-v2/produtos/novo?editar="+encodeURIComponent(product.id)} title={"Editar "+product.name} aria-label={"Editar "+product.name}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 5 3 3M4 20l4.2-.8L20 7.4 16.6 4 4.8 15.8 4 20Z"/></svg>
-              </Link>
-              {!isService && <Link className={css.secondary} href={"/torre/comercio-v2/produtos/materiais?produto="+encodeURIComponent(product.id)}>Configurar entregas</Link>}
+          const schedules=new Map(included.map(x=>[x.material_id,x]));
+          const eligible=(e.data??[]).filter(x=>x.product_id===product.id);
+          const selectedIds=[...new Set([...eligible.map(x=>x.material_id),...included.map(x=>x.material_id)])];
+          const editHref="/torre/comercio-v2/produtos/novo?editar="+encodeURIComponent(product.id);
+          const deliveryHref="/torre/comercio-v2/produtos/materiais?produto="+encodeURIComponent(product.id);
+          const blingId=product.sales_product_id?salesById.get(product.sales_product_id)?.bling_product_id:null;
+          return <article className={styles.product} key={product.id}>
+            <header className={styles.productHeader}>
+              <div><span className={styles.meta}>{types[product.product_type]??product.product_type}</span><h3>{product.name}</h3></div>
+              <Link className={css.actionIcon} href={editHref} title={"Editar "+product.name} aria-label={"Editar "+product.name}><Pencil/></Link>
+            </header>
+            <p className={css.note}><strong>Código Produto Bling:</strong> {product.code} · <strong>ID do produto no Bling:</strong> {blingId??"Não vinculado"} · {product.pricing_mode==="individual"?"Proposta individual":"Preço no cadastro"}</p>
+            {isService?<p className={css.note}>Atendimento próprio</p>:<>
+              <p className={styles.productMaterials}>Materiais selecionados ({selectedIds.length}) · Entrega {product.student_delivery_active?"ativa":"desativada"}</p>
+              {selectedIds.length?<div className={styles.materialGrid}>{selectedIds.map(id=><MaterialCard key={id} material={names.get(id)} schedule={schedules.get(id)}>
+                <Link href={deliveryHref+"&editarMaterial="+id+"#material-"+id} className={css.actionIcon} title="Editar liberação" aria-label={"Editar liberação de "+(names.get(id)?.title??"material")}><Pencil/></Link>
+              </MaterialCard>)}</div>:<p className={css.note}>Nenhum material selecionado.</p>}
+            </>}
+            <div className={styles.productLinks}>
+              {!isService&&<Link className={css.secondary} href={editHref+"#materiais"}>Alterar seleção</Link>}
+              {!isService&&<Link className={css.secondary} href={deliveryHref}>Configurar entregas</Link>}
+              {product.product_type==="online_event"&&<Link href="#links-encontros" className={css.secondary}>Agenda e links</Link>}
               <Link className={css.secondary} href={"/torre/comercio-v2/produtos/excluir?produto="+encodeURIComponent(product.id)}>Excluir</Link>
-            </div></td>
-          </tr>;
-        })}{!filtered.length&&<tr><td colSpan={6}>Nenhum cadastro nesta seleção.</td></tr>}</tbody>
-      </table></div>
-      <p className={css.note}>A lista mostra apenas materiais com liberação configurada em Produtos → Configurar entregas. Os materiais associados na Biblioteca podem ainda não estar programados para liberação.</p>
-    </section>}
+            </div>
+          </article>;
+        })}{!filtered.length&&<p>Nenhum cadastro nesta seleção.</p>}</div>
+      </section>}
     <section className={css.section} id="links-encontros">
       <h2>Agenda e links dos encontros online</h2>
       <p className={css.note}>Cadastre a data e o horário de cada encontro. O prazo contratado de acesso aos materiais começa na data do evento, e a liberação antecipada continua conforme a programação.</p>

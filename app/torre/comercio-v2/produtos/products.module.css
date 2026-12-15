@@ -1,0 +1,30 @@
+.catalog{display:grid;gap:20px}
+.product{border:1px solid #e2ded5;border-top:3px solid #b49a59;border-radius:12px;padding:24px;background:white;min-width:0}
+.productHeader{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.productHeader h3{font-size:21px;margin:5px 0 0;color:#102033;overflow-wrap:anywhere}
+.meta{color:#786022;font-size:12px;font-weight:750;letter-spacing:.035em}
+.materialGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.materialCard{border:1px solid #e2ded5;border-radius:10px;background:#fff;display:flex;align-items:flex-start;gap:12px;padding:14px;min-width:0;color:#102033}
+.materialIcon{background:#f6f3eb;color:#8a6b25;border-radius:8px;display:grid;place-items:center;width:42px;height:42px;flex:none}
+.materialBody{display:grid;gap:6px;flex:1;min-width:0;overflow-wrap:anywhere}
+.materialBody strong{font-size:15px;line-height:1.35}
+.materialType{color:#786022;font-size:11px;font-weight:800;letter-spacing:.035em;text-transform:uppercase}
+.materialBody small{display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.35;color:#536372}
+.materialBody small svg{width:16px;height:16px;flex:none;color:#8a6b25}
+.materialBody .warning{color:#a04125}
+.materialAction{flex:none}
+.productMaterials{margin:18px 0 9px;font-size:14px;font-weight:750}
+.productLinks{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px}
+.editorIdentity{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.editorIdentity>label,.editorIdentity>div{min-width:0}
+.blingRow{display:flex;gap:6px;align-items:center}
+.blingRow input{min-width:0}
+.blingRow button{flex:none}
+.blingRow button[form]{background:#fff;border:1px solid #d6dfe8;padding:10px}
+.deliveryEditor{border:1px solid #e2ded5;border-radius:10px;padding:16px;display:grid;gap:12px;min-width:0;background:#faf8f3;scroll-margin-top:20px}
+.deliveryEditor>.editForm{padding:0}
+.deliveryEditor summary{cursor:pointer;font-weight:700}
+.deliveryEditor details[open] summary{margin-bottom:12px}
+@media(max-width:760px){.materialGrid,.editorIdentity{grid-template-columns:1fr}.product{padding:17px}}
+.editorIdentity small{display:block;margin-top:6px}
+.deliveryEditor summary svg{vertical-align:middle;margin-right:4px}
