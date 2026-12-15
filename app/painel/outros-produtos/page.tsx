@@ -10,6 +10,7 @@ import {
   getEbookPurchaseAccess,
 } from "@/lib/ebooks/purchase-access";
 import styles from "./page.module.css";
+import {getOrderClasses,listEncounterClasses} from "@/lib/encounters/classes";
 
 export const metadata: Metadata = {
   title: "Outros Produtos | Diana Voltolini",
@@ -50,8 +51,8 @@ const products = [
     label: "ENCONTRO ONLINE",
     title: "Reforma Tributária na Prática",
     description:
-      "Compras e Faturamento em 2027. Encontro ao vivo em 21/01/2027, das 19h30 às 21h (horário de Brasília), pelo Google Meet. Inclui o e-book IBS e CBS na Prática e materiais de apoio.",
-    url: "https://dianavoltolini.com.br/black-november-ibs-cbs",
+      "Compras e Faturamento em 2027. Encontro ao vivo pelo Google Meet, com e-books e materiais de apoio. Consulte a programação da turma disponível.",
+    url: "https://dianavoltolini.com.br/encontro-online",
     cta: "Conhecer o encontro",
   },
   {
@@ -75,14 +76,14 @@ export default async function OtherProducts() {
   // A mesma validação de compra e vínculo de usuário é utilizada em Meus E-books.
   // O pagamento do encontro só será reconhecido quando o pedido estiver pago
   // e tiver paid_at registrado. Isso evita confirmar inscrições antecipadamente.
-  const [access, { data: diagnostics, error: diagnosticsError },
+  await getEbookPurchaseAccess(uid);
+  const [{ data: diagnostics, error: diagnosticsError },
     { data: orders, error: ordersError },
     { data: catalog, error: catalogError },
     { data: subscriptions, error: subscriptionsError },
     { data: fiscalAnalyses, error: fiscalAnalysesError }] = await Promise.all([
-    getEbookPurchaseAccess(uid),
     db.from("diagnostics").select("id").eq("user_id", uid).limit(1),
-    db.from("orders").select("product_id,paid_at").eq("user_id", uid).eq("status", "paid").limit(200),
+    db.from("orders").select("id,product_id,paid_at").eq("user_id", uid).eq("status", "paid").limit(200),
     db.from("products").select("id,code").in("code", [EBOOK_PRODUCT_CODE, ENCOUNTER_PRODUCT_CODE]),
     db.from("fiscal_subscriptions").select("id").eq("user_id", uid).limit(1),
     db.from("fiscal_analysis_requests").select("id").eq("user_id", uid).not("paid_at", "is", null).limit(1),
@@ -96,11 +97,18 @@ export default async function OtherProducts() {
   const hasDirectEbookPurchase = Boolean(
     ebookId && orders?.some(o => o.product_id === ebookId && o.paid_at),
   );
+  const encounterId=catalog?.find(p=>p.code===ENCOUNTER_PRODUCT_CODE)?.id;
+  const encounterOrders=(orders??[]).filter(o=>o.product_id===encounterId&&o.paid_at);
+  const [enrollmentClasses,availableClasses]=encounterId?await Promise.all([
+    getOrderClasses(encounterOrders),listEncounterClasses([encounterId])
+  ]):[new Map(),null] as const;
+  const current=availableClasses?.find(t=>t.is_open);
+  const hasCurrentEncounter=current?encounterOrders.some(o=>enrollmentClasses.get(o.id)?.id===current.id):Boolean(encounterOrders.length);
   const acquired: Record<(typeof products)[number]["key"], boolean> = {
     diagnostic: Boolean(diagnostics?.length),
     fiscalAnalysis: Boolean(fiscalAnalyses?.length),
     ebook: hasDirectEbookPurchase,
-    encounter: access.hasEncounterOrder,
+    encounter: hasCurrentEncounter,
     subscription: Boolean(subscriptions?.length),
   };
 
@@ -121,8 +129,7 @@ export default async function OtherProducts() {
             const isEncounter = product.key === "encounter";
             const isFiscalAnalysis = product.key === "fiscalAnalysis";
             const isEbook = product.key === "ebook";
-            const link = purchased && (isEncounter || isEbook)
-              ? "/painel/ebooks" : product.url;
+            const link = purchased && isEncounter ? "/painel/encontro-online" : purchased && isEbook ? "/painel/ebooks" : product.url;
             const action = isFiscalAnalysis && purchased
               ? "Acessar meu atendimento" : purchased && isEncounter
               ? "Ver minha inscrição" : purchased && isEbook
@@ -144,6 +151,7 @@ export default async function OtherProducts() {
                 <h2>{product.title}</h2>
                 <p>{product.description}</p>
                 <Link href={link} className={styles.cta}>{action} →</Link>
+                {isEncounter&&!purchased&&encounterOrders.length>0&&<Link href="/painel/encontro-online">Ver minhas inscrições anteriores</Link>}
               </article>
             );
           })}
