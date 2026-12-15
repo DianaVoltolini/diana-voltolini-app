@@ -247,16 +247,7 @@
   gap: 24px;
 }
 
-.diagnosticCard {
-  overflow: hidden;
-  border: 1px solid #dbe1e5;
-  border-top: 3px solid #c9a227;
-  border-radius: 9px;
-  background: #ffffff;
-  box-shadow:
-    0 12px 30px
-    rgba(13, 27, 42, 0.04);
-}
+.diagnosticCard{composes:surface from "./product-page.module.css";overflow:hidden;padding:0}
 
 .diagnosticHeader {
   display: flex;
@@ -273,36 +264,11 @@
   font-weight: 700;
 }
 
-.diagnosticHeader h3 {
-  margin: 0;
-  color: #0d1b2a;
-  font-family:
-    var(--font-playfair),
-    Georgia,
-    serif;
-  font-size: 1.58rem;
-  font-weight: 650;
-}
+.diagnosticHeader h3{margin:0;color:var(--dv-navy);font:700 var(--dv-card-title-size)/1.24 var(--dv-title)}
 
-.accessButton {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 22px;
-  border: 1px solid #c9a227;
-  border-radius: 6px;
-  background: #c9a227;
-  color: #0d1b2a;
-  padding: 0 17px;
-  font-size: 0.78rem;
-  font-weight: 800;
-  text-decoration: none;
-}
+.accessButton{composes:secondaryAction from "./product-page.module.css"}
 
-.accessButton:hover {
-  background: #d3ad31;
-}
+.accessButton:hover{background:var(--dv-menu-bg)}
 
 .factGrid {
   display: grid;

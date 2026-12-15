@@ -17,6 +17,26 @@
   --dv-muted:#5F6B75;
   --dv-label:#765817;
   --dv-title:"DV Painel Serif","Playfair Display",Georgia,serif;
+  /* Shared page and surface metrics from the approved overview. */
+  --dv-page-padding:37px clamp(28px,4vw,64px) 32px;
+  --dv-page-width:1390px;
+  --dv-heading-size:36px;
+  --dv-section-size:24px;
+  --dv-card-title-size:22px;
+  --dv-description-size:14px;
+  --dv-card-padding:20px 22px;
+  --dv-card-radius:12px;
+  --dv-card-shadow:0 3px 10px #0d1b2a05;
+  --dv-header-spacing:29px;
+  --dv-grid-gap:16px;
+  --dv-button-radius:7px;
+  --dv-button-hover:#22384B;
+  --dv-success-bg:#EAF4ED;
+  --dv-success-ink:#235C45;
+  --dv-warning-bg:#fff2d5;
+  --dv-warning-ink:#765410;
+  --dv-neutral-bg:#edf1f5;
+  --dv-neutral-ink:#45566a;
   --dv-body:"DV Painel Sans",Inter,Arial,sans-serif;
   min-height:100dvh;background:var(--dv-soft);color:var(--dv-ink);font-family:var(--dv-body);
 }
@@ -41,12 +61,12 @@
 .profileCaption strong{display:block;color:var(--dv-navy);font-size:12px;margin-bottom:5px}
 .mobileTopMenu{display:none}
 @media(max-width:1100px){
-  .shell{--sidebar-width:235px}
+  .shell{--sidebar-width:235px;--dv-page-padding:32px 28px;--dv-card-padding:18px 16px;--dv-card-title-size:20px}
   .navigation{padding:30px 16px}
   .topbar{padding-right:26px}
 }
 @media(max-width:760px){
-  .shell{--header-height:72px}
+  .shell{--header-height:72px;--dv-page-padding:26px 18px;--dv-heading-size:30px;--dv-description-size:13px;--dv-section-size:23px;--dv-card-title-size:21px;--dv-card-padding:17px 17px 16px;--dv-header-spacing:24px;--dv-grid-gap:12px}
   .topbar{padding:0 17px;gap:8px}
   .brand{width:auto}
   .brand img{width:170px;max-width:100%;max-height:60px}

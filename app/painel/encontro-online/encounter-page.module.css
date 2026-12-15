@@ -1,84 +1,42 @@
 .stack {
   display: grid;
-  gap: 28px;
+  gap: var(--dv-grid-gap);
 }
 
 .encounterCard,
-.panel {
-  min-width: 0;
-  background:#fff;
-  border: 1px solid #e1e7ed;
-  border-radius:9px;
-  color: #102033;
-}
+.panel{min-width:0;background:var(--dv-soft);border:1px solid var(--dv-border);border-radius:var(--dv-card-radius);color:var(--dv-navy);box-shadow:var(--dv-card-shadow)}
 
-.encounterCard {
-  overflow: hidden;
-  border-top:4px solid #c9a227;
-}
+.encounterCard{overflow:hidden}
 
 .eventHeader,
 .panel,
-.empty {
-  padding: clamp(20px, 3vw, 32px);
-}
+.empty{padding:var(--dv-card-padding)}
 
-.eventHeader {
-  background: #102033;
-  color: #fff;
-}
+.eventHeader{background:var(--dv-soft);color:var(--dv-navy);border-bottom:1px solid var(--dv-border)}
 
-.paidBadge {
-  display: inline-block;
-  background: #eaf6ee;
-  color: #167241;
-  border-radius: 99px;
-  padding: 6px 11px;
-  font-size: 12px;
-  font-weight: 800;
-}
+.paidBadge{composes:status from "../product-page.module.css"}
 
-.productTitle {
-  font-family:Georgia,serif;
-  font-size: clamp(25px, 3vw, 36px);
-  line-height: 1.2;
-  margin: 14px 0;
-}
+.productTitle{font:700 var(--dv-card-title-size)/1.24 var(--dv-title);margin:13px 0 7px;overflow-wrap:anywhere}
 
 .eventDate,
-.eventNotice {
-  margin: 0;
-  line-height: 1.55;
-}
+.eventNotice{margin:0;line-height:1.55}
 
 .eventNotice {
   margin-top: 8px;
-  color: #d4e0eb;
-  font-size: 14px;
+  color: var(--dv-muted);
+  font-size: var(--dv-description-size);
 }
 
-.eventHeader .primaryButton {
-  margin-top: 16px;
-}
+.eventHeader .primaryButton{margin-top:16px}
 
-.eventBody {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-  background: #f4f6f8;
-  padding: 16px;
-}
+.eventBody{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--dv-grid-gap);align-items:start;background:var(--dv-menu-bg);padding:var(--dv-grid-gap)}
 
-.sectionTitle {
-  font: 700 24px/1.25 Georgia, serif;
-  margin: 0;
-}
+.sectionTitle{composes:sectionTitle from "../product-page.module.css"}
 
 .expires,
 .materialStatus,
 .preferencesStatus {
-  color: #526579;
+  color: var(--dv-muted);
   font-size: 14px;
   line-height: 1.55;
 }
@@ -100,7 +58,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 16px;
-  border-top: 1px solid #e1e7ed;
+  border-top: 1px solid var(--dv-border);
   padding: 14px 0;
   overflow-wrap: anywhere;
 }
@@ -113,50 +71,27 @@
   display: inline-flex;
   align-items: center;
   min-height: 32px;
-  color: #765410;
+  color: var(--dv-label);
   font-size: 14px;
   font-weight: 800;
   text-underline-offset: 3px;
 }
 
-.primaryButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background:#c9a227;
-  color: #102033;
-  padding: 12px 16px;
-  font-size: 14px;
-  font-weight: 800;
-  border: 0;
-  border-radius: 6px;
-  text-decoration: none;
-  cursor: pointer;
-  width: fit-content;
-  max-width: 100%;
-}
+.primaryButton{composes:primaryAction from "../product-page.module.css";width:fit-content}
 
-.primaryButton:hover {
-  background: #d9b33b;
-}
+.primaryButton:hover{background:var(--dv-button-hover)}
 
-.eventHeader a:focus-visible {
-  outline: 3px solid #fff;
-  outline-offset: 3px;
-}
+.eventHeader a:focus-visible{outline:2px solid var(--dv-label);outline-offset:3px}
 
 .panel :focus-visible,
-.empty :focus-visible {
-  outline: 3px solid #184f92;
-  outline-offset: 2px;
-}
+.empty :focus-visible{outline:2px solid var(--dv-label);outline-offset:2px}
 
 .preferences {
   margin-top: 14px;
 }
 
 .preferences summary {
-  color: #765410;
+  color: var(--dv-label);
   cursor: pointer;
   font-weight: 800;
   padding: 6px 0;
@@ -165,7 +100,7 @@
 .preferences p,
 .checkLabel,
 .empty p {
-  color: #405266;
+  color: var(--dv-muted);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -185,11 +120,11 @@
   box-sizing: border-box;
   width: 100%;
   padding: 12px 14px;
-  border: 1px solid #cbd5df;
+  border: 1px solid var(--dv-border);
   border-radius: 7px;
   font: inherit;
-  color: #102033;
-  background: #fff;
+  color: var(--dv-navy);
+  background: var(--dv-soft);
 }
 
 .checkLabel {
@@ -217,6 +152,3 @@
 @media (max-width: 1000px) {
   .eventBody { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Harmonização institucional da Área do Cliente. */
-.eventHeader{background:#102238}.encounterCard,.panel{border-top:3px solid #b69a58;box-shadow:0 3px 12px rgba(16,34,56,.05)}.eventBody{background:#eef1f5}.primaryButton{background:#102238;color:#fff}.primaryButton:hover{background:#30435a}.eventHeader .primaryButton{background:#d4b675;color:#102238}.eventHeader .primaryButton:hover{background:#e8cb89}
