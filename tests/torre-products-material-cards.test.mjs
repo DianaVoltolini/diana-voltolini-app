@@ -29,15 +29,9 @@ test("editor da liberação abre o material correto e mantém modo/data existent
   assert.match(delivery,/action=\{removeStudentDelivery\}/);
   assert.match(delivery,/eligible.some\(m=>m.id===id\)/);
 });
-test("cadastro de turmas preserva o isolamento do catálogo, agenda e venda existentes",()=>{
- const page=read("app/torre/encontro-online/turmas/page.tsx");
- assert.match(page,/await requireAdmin\(\)/);
- assert.match(page,/\.eq\("product_type","online_event"\)/);
- assert.match(page,/novo\?turma=1/);
- assert.match(page,/name="product_id" value=\{sale.id\}/);
- assert.match(page,/schedules.get\(p.sales_product_id\)/);
- assert.match(page,/o.product_id===p.id/);
- assert.match(page,/ainda precisa ser integrada/);
- assert.match(edit,/mantenha as vendas desabilitadas/);
- assert.match(read(route+"actions.ts"),/\.upsert\(\{product_id:id,\.\.\.schedule\},\{onConflict:"product_id"\}\)/);
+test("a melhoria visual não cria turmas ou produtos comerciais adicionais",()=>{
+ assert.doesNotMatch(list,/novo\?turma=1|encontro-online\/turmas/);
+ assert.doesNotMatch(edit,/Cadastrar turma|turma===/);
+ assert.match(list,/action=\{saveEncounterSchedule\}/);
+ assert.match(list,/action=\{saveEncounterAccessLink\}/);
 });
