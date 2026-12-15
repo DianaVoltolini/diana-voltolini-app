@@ -80,7 +80,7 @@ test("lembrete autorizado somente para confirmação paga, com chave única e da
  assert.match(reminder,/reminder_opt_in",true/);
  assert.match(reminder,/terms_acknowledged_at/);
  assert.match(reminder,/\.eq\("status","paid"\)/);
- assert.match(reminder,/schedules\.get\(p\.id\)\?\.event_date===tomorrowDate/);
+ assert.match(reminder,/schedules\.get\(o\.id\)\?\.event_date===tomorrowDate/);
  assert.match(reminder,/America\/Sao_Paulo/);
  assert.match(reminder,/ignoreDuplicates:true/);
  assert.match(reminderSql,/PRIMARY KEY\(order_id,reminder_key\)/);
@@ -91,7 +91,7 @@ test("lembrete autorizado somente para confirmação paga, com chave única e da
 
  test("validade de materiais usa tipo comercial e conserva limite contratado",()=>{
  const delivery=read("lib/commerce-v2/student-delivery.ts");
- assert.match(delivery,/\.select\("id,product_type"\)/);
+ assert.match(delivery,/\.select\("id,product_type,student_delivery_active"\)/);
  assert.match(delivery,/purchasedAccess\(order\)/);
  assert.match(read("app/api/commerce-v2/materials/[id]/download/route.ts"),/paid_at,created_at,access_days/);
  assert.match(delivery,/const eligible=active &&/);
