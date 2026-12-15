@@ -9,6 +9,7 @@ import PricingModeFields from "./PricingModeFields";
 import MoneyInput from "./MoneyInput";
 import MaterialCard,{Pencil} from "../material-card";
 import styles from "../products.module.css";
+import EncounterClasses from "../turmas/EncounterClasses";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
@@ -40,7 +41,7 @@ const messages: Record<string,string> = {
   bling_salvar: "Não foi possível atualizar o vínculo Bling. Confira o cadastro comercial.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
-export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string}>}){
+export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string;turmaAberta?:string;turmaErro?:string}>}){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
@@ -169,6 +170,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         </form>}
       </> : product.pricing_mode==="catalog" ? <p className={css.note}>Informe o ID Bling nos campos superiores e clique em Vincular após salvar os preços.</p> : <p className={css.note}>Serviço por proposta individual. O fluxo de proposta deve estar integrado antes da liberação comercial.</p>}
     </section>}
+    {product?.product_type==="online_event"&&product.sales_product_id&&<EncounterClasses catalogId={product.id} salesId={product.sales_product_id} opened={q.turmaAberta==="1"} error={q.turmaErro==="1"}/>}
     {history && <section className={css.section}><h2>Histórico de preços</h2>
       {history.error ? <p className={css.error}>Não foi possível consultar o histórico.</p> :
         <ol>{(history.data??[]).map(row=><li key={row.id}>Versão {row.version} · {new Date(row.saved_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · R$ {priceText(row.regular_price_cents)}{row.promotional_price_cents!==null?" · Promoção R$ "+priceText(row.promotional_price_cents):""}</li>)}</ol>}
