@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import MaterialCard from "../material-card";
+import {materialFreshness,type MaterialEntry} from "@/lib/customer/material-library";
 import styles from "./library.module.css";
 
 export type FiscalLibraryArticle = {
@@ -87,15 +89,16 @@ export default function FiscalLibrary({ articles, initialDelivery = "todos" }: P
         {shown.length} {shown.length === 1 ? "publicação encontrada" : "publicações encontradas"}
       </p>
 
-      {shown.length > 0 ? <div className={styles.grid}>{shown.map(article => <article key={article.id} className={styles.card}>
-        <span className={styles.category}>{article.category || "Atualização fiscal"} · {article.visibility === "public" ? "Gratuito" : "Assinante"}</span>
-        <h3>{article.title}</h3>
-        {article.summary && <p>{article.summary}</p>}
-        <div className={styles.cardFoot}>
-          {article.published_at && <time dateTime={article.published_at}>{date(article.published_at)}</time>}
-          <Link href={`/painel/assinatura/${article.slug}`} aria-label={`Ler: ${article.title}`}>Ler conteúdo →</Link>
-        </div>
-      </article>)}</div> : <div className={styles.empty}>
+      {shown.length > 0 ? <div className={styles.grid}>{shown.map(article => {
+        const entry:MaterialEntry={
+          id:article.id,title:article.title,category:"content",description:article.summary??undefined,
+          detail:[types.find(type=>type.id===article.delivery_type)?.label,article.category,
+            article.visibility==="public"?"Gratuito":"Assinante",
+            article.published_at?date(article.published_at):null].filter(Boolean).join(" · "),
+          available:true,publicationDate:article.published_at,readHref:`/painel/assinatura/${article.slug}`,
+        };
+        return <MaterialCard key={article.id} entry={entry} freshness={materialFreshness(entry)}/>;
+      })}</div> : <div className={styles.empty}>
         <h3>{articles.length ? "Nenhuma publicação encontrada" : "A biblioteca está sendo preparada"}</h3>
         {articles.length > 0 && <p>Experimente outro termo ou ajuste os filtros.</p>}
       </div>}

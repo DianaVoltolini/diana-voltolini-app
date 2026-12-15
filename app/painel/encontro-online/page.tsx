@@ -9,6 +9,9 @@ import {confirmEncounterAttendance} from "./actions";
 import {getStudentMaterialsForOrder} from "@/lib/commerce-v2/student-delivery";
 import {parseEncounterLink} from "@/lib/commerce-v2/encounter-link";
 import ProductPage from "../product-page";
+import MaterialLibrary from "../material-library";
+import {studentMaterialEntry} from "../material-entry";
+import type {MaterialEntry} from "@/lib/customer/material-library";
 import styles from "./encounter-page.module.css";
 
 export const metadata:Metadata={title:"Meus Encontros Online | Diana Voltolini",robots:{index:false,follow:false}};
@@ -56,7 +59,7 @@ export default async function EncounterPage({searchParams}:Props){
   if(confirmationResult.error) throw new Error("Não foi possível consultar suas confirmações.");
   const confirmations=new Map((confirmationResult.data??[]).map(row=>[row.order_id,row]));
   const {data:availableMaterials,error:materialsError}=purchases.length
-    ? await db.from("encounter_materials").select("id,product_id,title,display_order")
+    ? await db.from("encounter_materials").select("id,product_id,title,display_order,storage_path,published_at")
       .in("product_id",ids).eq("active",true)
       .lte("published_at",new Date().toISOString())
       .order("display_order",{ascending:true})
@@ -91,6 +94,23 @@ export default async function EncounterPage({searchParams}:Props){
       const v2EbookReady=studentMaterials.some(item=>item.category==="ebook" && item.isReleased);
       const accessLink=linksByProduct.get(order.product_id);
       const confirmed=Boolean(confirmation?.terms_acknowledged_at);
+      const entries:MaterialEntry[]=[
+        ...(isFirstEncounter&&!v2EbookReady?[{
+          id:"legacy-ebook",title:"IBS e CBS na Prática",category:"ebook",format:"PDF",
+          available:inAccessPeriod,
+          ...(inAccessPeriod?{downloadHref:"/api/ebooks/ibs-cbs-na-pratica/download?origem=encontro",previewHref:"/api/ebooks/ibs-cbs-na-pratica/download?origem=encontro&mode=view"}:{}),
+        }]:[]),
+        ...studentMaterials.map(item=>studentMaterialEntry(item,`/api/commerce-v2/materials/${item.id}/download?pedido=${order.id}`)),
+        ...publishedMaterials.map(material=>{
+          const href=`/api/encounters/materials/${material.id}/download?pedido=${order.id}`;
+          const ext=material.storage_path.split(".").pop()?.toLowerCase();
+          return {id:material.id,title:material.title,category:"support",format:ext?.toUpperCase(),
+            publicationDate:material.published_at,available:inAccessPeriod,
+            ...(inAccessPeriod?{downloadHref:href,...(ext==="pdf"?{previewHref:href+"&mode=view"}:{})}:{})};
+        }),
+        ...(isFirstEncounter&&inAccessPeriod&&publishedMaterials.length===0&&studentMaterials.length===0
+          ?materials.map((name,i)=>({id:"planned-"+i,title:name,category:"support",available:false,pendingLabel:"Previsto para janeiro de 2027"})):[]),
+      ];
       return <section className={styles.encounterCard} key={order.id}>
         <header className={styles.eventHeader}>
           <span className={styles.paidBadge}>Inscrição confirmada</span>
@@ -107,42 +127,10 @@ export default async function EncounterPage({searchParams}:Props){
         </header>
 
         <div className={styles.eventBody}>
-          <section className={styles.panel}>
-            <h3 className={styles.sectionTitle}>Materiais do encontro</h3>
-            {expiresAt && <p className={styles.expires}>
-              {inAccessPeriod ? "Acesso até " : "Acesso encerrado em "}
-              <strong>{ebookAccessDateLabel(expiresAt)}</strong>
-            </p>}
-            <ul className={styles.materialList}>
-              {isFirstEncounter&&!v2EbookReady&&<li className={styles.materialItem}>
-                <strong>E-book IBS e CBS na Prática</strong>
-                {inAccessPeriod && <a className={styles.download} href="/api/ebooks/ibs-cbs-na-pratica/download?origem=encontro"
-                  aria-label="Baixar e-book IBS e CBS na Prática">Baixar PDF ↓</a>}
-              </li>}
-              {studentMaterials.map(item=><li key={item.id} className={styles.materialItem}>
-                <strong>{item.title}</strong>
-                {item.isReleased ?
-                  <a className={styles.download} aria-label={`Baixar ${item.title}`}
-                    href={`/api/commerce-v2/materials/${item.id}/download?pedido=${order.id}`}>Baixar ↓</a> :
-                  inAccessPeriod && <span className={styles.materialStatus}>
-                    {item.releaseDate ? "Disponível a partir de "+item.releaseDate.split("-").reverse().join("/") : "Aguardando liberação"}
-                  </span>}
-              </li>)}
-              {publishedMaterials.map(material=><li key={material.id} className={styles.materialItem}>
-                <strong>{material.title}</strong>
-                {inAccessPeriod && <a className={styles.download} aria-label={`Baixar ${material.title}`}
-                  href={`/api/encounters/materials/${material.id}/download?pedido=${order.id}`}>Baixar ↓</a>}
-              </li>)}
-              {isFirstEncounter&&inAccessPeriod&&publishedMaterials.length===0&&studentMaterials.length===0&&materials.map(name=>
-                <li key={name} className={styles.materialItem}>
-                  <strong>{name}</strong>
-                  <span className={styles.materialStatus}>Previsto para janeiro de 2027</span>
-                </li>
-              )}
-            </ul>
-            {!isFirstEncounter && !studentMaterials.length && !publishedMaterials.length &&
-              <p className={styles.materialStatus}>Nenhum material publicado para este encontro.</p>}
-          </section>
+          <MaterialLibrary title="Materiais do encontro"
+            entries={entries}
+            accessLabel={expiresAt?(inAccessPeriod?"Acesso até ":"Acesso encerrado em ")+ebookAccessDateLabel(expiresAt):undefined}
+            emptyMessage="Nenhum material publicado para este encontro."/>
 
           <section className={styles.panel}>
             <h3 className={styles.sectionTitle}>Orientações e lembretes</h3>

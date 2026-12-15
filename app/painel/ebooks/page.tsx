@@ -1,6 +1,9 @@
 // app/painel/ebooks/page.tsx
 import type { Metadata } from "next";
 import ProductPage from "../product-page";
+import MaterialLibrary from "../material-library";
+import {studentMaterialEntry} from "../material-entry";
+import type {MaterialEntry} from "@/lib/customer/material-library";
 import shared from "../product-page.module.css";
 import ProductOffer from "../product-offer";
 import { redirect } from "next/navigation";
@@ -145,35 +148,22 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
           const isIbsCbs=book.code===EBOOK_PRODUCT_CODE;
           const planned=byProduct.get(book.id)??[];
           const newEbookReady=planned.some(item=>item.category==="ebook"&&item.isReleased);
+          const entries:MaterialEntry[]=[
+            ...(active&&isIbsCbs&&!newEbookReady?[{
+              id:"legacy-ebook",title:"IBS e CBS na Prática",category:"ebook",format:"PDF",available:true,
+              downloadHref:"/api/ebooks/ibs-cbs-na-pratica/download",previewHref:"/api/ebooks/ibs-cbs-na-pratica/download?mode=view",
+            }]:[]),
+            ...planned.map(material=>studentMaterialEntry(material,`/api/commerce-v2/materials/${material.id}/download?pedido=${selected.id}`)),
+          ];
           return <section key={book.id} id={isIbsCbs ? "ibs-cbs-na-pratica" : "ebook-" + book.id} className={shared.surface} style={{scrollMarginTop:"calc(var(--header-height) + 16px)"}}>
             <p className={shared.eyebrow}>E-BOOK DIGITAL</p>
             <h2 className={shared.cardTitle}>{isIbsCbs?"IBS e CBS na Prática":book.name}</h2>
             {isIbsCbs&&<p>Guia de 21 páginas sobre IBS, CBS, compras, vendas, créditos e emissão de notas fiscais.</p>}
             <p className={shared.status}>Pagamento confirmado</p>
-            <p>{expiresAt?<>Seu acesso ao e-book termina em <strong>{ebookAccessDateLabel(expiresAt)}</strong>.</>:"Acesso sem expiração."}</p>
-            <p>Durante o período de acesso, você pode baixar a versão mais recente do material, incluindo eventuais atualizações sem custo adicional.</p>
-            {active&&isIbsCbs&&!newEbookReady?
-              <a href="/api/ebooks/ibs-cbs-na-pratica/download"
-                className={shared.primaryAction}>
-                Baixar e-book (PDF) ↓
-              </a>:
-              !active||(!newEbookReady&&planned.length===0)?<p style={{fontWeight:700,color:"#765b2b"}}>
-                {!active?"O período de acesso ao seu e-book foi encerrado.":"O arquivo deste e-book será disponibilizado conforme as informações da compra."}
-              </p>:null}
-            {planned.length>0&&<div style={{display:"grid",gap:12,marginTop:20}}>
-              {planned.map(material=><div key={material.id} style={{
-                border:"1px solid var(--dv-border)",padding:14,borderRadius:"var(--dv-card-radius)",background:"var(--dv-soft)"
-              }}>
-                <strong>{material.title}</strong>
-                {material.isReleased?
-                  <p><a href={`/api/commerce-v2/materials/${material.id}/download?pedido=${bestPurchasedOrder(bought.filter(order=>order.product_id===book.id))?.id}`}
-                    className={shared.primaryAction}>
-                    Baixar material ↓
-                  </a></p>:
-                  <p>{!active?"Prazo de acesso encerrado.":material.releaseDate?
-                    "Disponível a partir de "+material.releaseDate.split("-").reverse().join("/"):"Aguardando liberação."}</p>}
-              </div>)}
-            </div>}
+            <p>Durante o período de acesso, você pode consultar a versão mais recente do material, incluindo eventuais atualizações sem custo adicional.</p>
+            <MaterialLibrary title="Arquivos da sua compra" entries={entries}
+              accessLabel={expiresAt?(active?"Acesso até ":"Acesso encerrado em ")+ebookAccessDateLabel(expiresAt):"Acesso sem expiração"}
+              emptyMessage="O arquivo deste e-book será disponibilizado conforme as informações da compra."/>
           </section>;
         })}
       </div>

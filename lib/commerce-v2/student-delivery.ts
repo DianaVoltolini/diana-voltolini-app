@@ -11,6 +11,7 @@ export type PaidOrderForMaterials={
 export type StudentMaterial={
   id:string;title:string;category:string;
   isReleased:boolean;releaseDate:string|null;expiresAt:Date|null;
+  mime:string|null;hasCover:boolean;publicationDate:string|null;updatedAt:string|null;
 };
 export function brasiliaCivilDay(date=new Date()):string{
   const parts=new Intl.DateTimeFormat("en-US",{
@@ -36,7 +37,7 @@ export async function getStudentMaterialsForOrder(order:PaidOrderForMaterials):P
   const ids=(links??[]).map(item=>item.material_id);
   if(!ids.length)return [];
   const [{data:files,error:filesError},{data:allowed,error:allowedError}]=await Promise.all([
-    db.from("commerce_v2_materials").select("id,title,category,storage_path")
+    db.from("commerce_v2_materials").select("id,title,category,storage_path,file_mime,cover_path,file_updated_at")
       .in("id",ids).eq("is_archived",false).eq("available_to_student",true)
       .not("storage_path","is",null),
     db.from("commerce_v2_material_product_eligibility").select("material_id")
@@ -59,6 +60,8 @@ export async function getStudentMaterialsForOrder(order:PaidOrderForMaterials):P
     return [{
       id:file.id,title:file.title,category:file.category,
       isReleased:eligible,releaseDate:date,expiresAt,
+      mime:file.file_mime??null,hasCover:eligible&&Boolean(file.cover_path),
+      publicationDate:scheduled?date:link.created_at,updatedAt:eligible?file.file_updated_at??null:null,
     }];
   });
 }

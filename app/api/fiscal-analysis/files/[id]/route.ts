@@ -21,11 +21,15 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
  if(!canRead)return new Response("Arquivo não encontrado",{status:404});
  const {data:file,error:downloadError}=await db.storage.from(FISCAL_FILES_BUCKET).download(attachment.storage_path);
  if(downloadError||!file)return new Response("Arquivo indisponível",{status:502});
- return new Response(await file.arrayBuffer(),{
+ const bytes=await file.arrayBuffer();
+ const view=request.nextUrl.searchParams.get("mode")==="view";
+ if(view&&(attachment.media_type!=="application/pdf"||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-"))
+  return new Response("Visualização disponível apenas para PDF.",{status:415,headers:{"Cache-Control":"private, no-store"}});
+ return new Response(bytes,{
   status:200,
   headers:{
    "Content-Type":attachment.media_type,
-   "Content-Disposition":'attachment; filename="documento"; filename*=UTF-8\'\''+encodeURIComponent(fiscalFileDownloadName(attachment.original_filename)),
+   "Content-Disposition":(view?"inline":"attachment")+'; filename="documento"; filename*=UTF-8\'\''+encodeURIComponent(fiscalFileDownloadName(attachment.original_filename)),
    "Cache-Control":"private, no-store",
    "X-Content-Type-Options":"nosniff"
   }
