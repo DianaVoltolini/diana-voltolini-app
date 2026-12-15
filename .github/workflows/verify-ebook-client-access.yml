@@ -35,6 +35,8 @@ on:
       - "app/torre/avaliacoes/**"
       - "supabase/migrations/20261215_customer_order_feedback.sql"
       - "tests/customer-feedback.test.mjs"
+      - "tests/testimonial-publication.test.mjs"
+      - "supabase/migrations/20261215_testimonial_publication.sql"
       - "app/api/fiscal-analysis/files/**"
       - "tests/fiscal-analysis-sidebar-purchase-link.test.mjs"
       - "app/painel/customer-sidebar.module.css"
@@ -76,6 +78,6 @@ jobs:
       - run: node --test tests/commerce-v2-material-library-categories.test.mjs
       - run: node --test tests/ebook-civil-expiry.test.mjs tests/encounter-schedule-access.test.mjs
       - run: node --test tests/commerce-v2-customer-delivery.test.mjs
-      - run: node --test tests/customer-feedback.test.mjs
+      - run: node --test tests/customer-feedback.test.mjs tests/testimonial-publication.test.mjs
       - run: npm run lint
       - run: npm run build
