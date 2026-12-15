@@ -37,4 +37,4 @@ jobs:
             echo "::error::Falha no lembrete (HTTP $http)."
             exit 1
           fi
-          node -e "const r=require('./response.json');console.log(JSON.stringify(r));if(typeof r.sent!=='number'&&!r.skipped)process.exit(1)"
+          node -e "const r=require('./response.json');console.log(JSON.stringify(r));if(typeof r.sent!=='number'||typeof r.failed!=='number'||r.failed>0)process.exit(1)"

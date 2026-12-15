@@ -32,3 +32,8 @@ export function encounterHours(schedule:EncounterSchedule):string{
  return encounterTimeLabel(schedule.starts_at)+" às "+encounterTimeLabel(schedule.ends_at);
 }
 export function encounterDetailHref(id:string):string{return "/painel/encontro-online?pedido="+encodeURIComponent(id);}
+
+// Mesma chave usada no envio e no acompanhamento administrativo da turma.
+export function encounterReminderKey(code:string,eventDate:string):string{
+ return code===FIRST_ENCOUNTER_CODE&&eventDate==="2027-01-21"?"enc-rt-2027-one-day-before":"encounter-one-day-before-"+eventDate;
+}
