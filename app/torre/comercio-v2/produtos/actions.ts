@@ -3,6 +3,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import {validEncounterSchedule} from "@/lib/encounters/access";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { parseEncounterLink } from "@/lib/commerce-v2/encounter-link";
@@ -256,6 +257,23 @@ export async function deleteCommerceV2Product(form: FormData) {
   }
   revalidatePath(route);
   redirect(route + "?excluido=1");
+}
+
+export async function saveEncounterSchedule(form:FormData){
+  await requireAdmin();
+  const id=read(form,"product_id",36);
+  const schedule={event_date:read(form,"event_date",10),starts_at:read(form,"starts_at",5),ends_at:read(form,"ends_at",5)};
+  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)||!validEncounterSchedule(schedule))
+    redirect(route+"?erro=agenda_encontro#links-encontros");
+  const db=getSupabaseAdmin();
+  const {data:product,error:lookupError}=await db.from("commerce_v2_products").select("id")
+    .eq("sales_product_id",id).eq("product_type","online_event").maybeSingle();
+  if(lookupError||!product)redirect(route+"?erro=salvar_agenda_encontro#links-encontros");
+  const {error}=await db.from("encounter_schedules").upsert({product_id:id,...schedule},{onConflict:"product_id"});
+  if(error)redirect(route+"?erro=salvar_agenda_encontro#links-encontros");
+  revalidatePath(route);
+  revalidatePath("/painel","layout");
+  redirect(route+"?agendaSalva=1#links-encontros");
 }
 
 export async function saveEncounterAccessLink(form: FormData) {

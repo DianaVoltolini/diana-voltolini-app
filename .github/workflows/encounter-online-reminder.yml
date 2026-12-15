@@ -1,14 +1,14 @@
 # .github/workflows/encounter-online-reminder.yml
-name: Lembrete do encontro Reforma Tributaria 2027
+name: Lembretes dos encontros online
 on:
   schedule:
-    # 20/01/2027, 08h de Brasilia (UTC-3).
-    - cron: "0 11 20 1 *"
+    # Diariamente às 08h de Brasília; servidor filtra somente a véspera do evento.
+    - cron: "0 11 * * *"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: encounter-online-reminder-2027
+  group: encounter-online-reminder
   cancel-in-progress: false
 jobs:
   remind:

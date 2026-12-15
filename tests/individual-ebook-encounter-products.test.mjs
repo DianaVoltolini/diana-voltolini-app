@@ -25,7 +25,7 @@ test("e-books: cards por compra independente, sem conteúdo do encontro",()=>{
  assert.match(purchases,/row\.product_type==="ebook"/);
  assert.match(purchases,/row\.product_type==="online_event"/);
  assert.match(purchases,/encounters\.has\(o\.product_id\)&&o\.paid_at/);
- assert.match(purchases,/href:active\?"\/painel\/encontro-online":null/);
+ assert.match(purchases,/href:encounterDetailHref\(o\.id\)/);
  assert.doesNotMatch(purchases,/ENC-RT-2027-001/);
  assert.match(purchases,/ebookIds\.includes\(p\.id\)/);
  assert.doesNotMatch(purchases,/startsWith\("EBOOK-"\)/);
@@ -43,7 +43,7 @@ test("encontro: card independente com materiais e download direto",()=>{
  assert.doesNotMatch(meeting,/href="\/painel\/ebooks"/);
  assert.match(meeting,/termsAcknowledged/);
  assert.match(meeting,/reminderOptIn/);
- assert.match(sidebar,/p\.product_type==="online_event"&&ownedProductIds\.has\(p\.sales_product_id\)/);
+ assert.match(sidebar,/p\.product_type==="online_event"&&purchasedProductIds\.has\(p\.sales_product_id\)/);
 });
 test("ciência registrada por pedido pago; lembrete autorizado separadamente",()=>{
  assert.match(action,/\.eq\("user_id",userId\)\.eq\("status","paid"\)/);
@@ -56,7 +56,7 @@ test("ciência registrada por pedido pago; lembrete autorizado separadamente",()
 });
 test("download respeita a origem de compra e os prazos independentes",()=>{
  assert.match(download,/get\("origem"\) === "encontro"/);
- assert.match(download,/purchasedAccess\(order\)\.active/);
+ assert.match(download,/purchasedEncounterAccess\(order,.*\)\.active/);
  assert.match(download,/access\.hasDirectEbookOrder/);
  assert.match(download,/access\.directEbookActive/);
 });
@@ -68,7 +68,7 @@ test("materiais privados publicados são baixados apenas pelo respectivo comprad
  assert.match(meeting,/\/api\/encounters\/materials\//);
  assert.match(materialsApi,/\.eq\("user_id",verified\.user\.id\)/);
  assert.match(materialsApi,/\.eq\("product_id",order\.product_id\)/);
- assert.match(materialsApi,/purchasedAccess\(order\)\.active/);
+ assert.match(materialsApi,/purchasedEncounterAccess\(order,.*\)\.active/);
  assert.match(materialsApi,/createSignedUrl\(material\.storage_path,60/);
 });
 
@@ -80,11 +80,11 @@ test("lembrete autorizado somente para confirmação paga, com chave única e da
  assert.match(reminder,/reminder_opt_in",true/);
  assert.match(reminder,/terms_acknowledged_at/);
  assert.match(reminder,/\.eq\("status","paid"\)/);
- assert.match(reminder,/SEND_DATE="2027-01-20"/);
+ assert.match(reminder,/schedules\.get\(p\.id\)\?\.event_date===tomorrowDate/);
  assert.match(reminder,/America\/Sao_Paulo/);
  assert.match(reminder,/ignoreDuplicates:true/);
  assert.match(reminderSql,/PRIMARY KEY\(order_id,reminder_key\)/);
- assert.match(reminderWorkflow,/cron: "0 11 20 1 \*"/);
+ assert.match(reminderWorkflow,/cron: "0 11 \* \* \*"/);
  assert.match(reminderWorkflow,/secrets.MARKETING_CRON_SECRET/);
  assert.match(reminderRoute,/timingSafeEqual/);
 });

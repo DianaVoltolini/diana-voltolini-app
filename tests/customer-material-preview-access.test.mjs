@@ -67,7 +67,8 @@ test("non-PDF preview and missing or invalid cover are rejected without creating
 });
 test("legacy and fiscal preview keep existing authorization and do not change default download",()=>{
   const encounter=read("app/api/encounters/materials/[id]/download/route.ts");
-  assert.ok(encounter.indexOf('if(!purchasedAccess(order).active)')<encounter.indexOf('const view='));
+  assert.match(encounter,/if\(!purchasedEncounterAccess\(order,await getEncounterSchedule\(order\.product_id\)\)\.active\)/);
+  assert.ok(encounter.indexOf('if(!purchasedEncounterAccess')<encounter.indexOf('const view='));
   assert.match(encounter,/view&&extension!=="pdf"/);
   assert.match(encounter,/download:view\?undefined:safeName/);
   const fiscal=read("app/api/fiscal-analysis/files/[id]/route.ts");

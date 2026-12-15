@@ -3,6 +3,8 @@
 // Nunca concede acesso apenas porque o material está na Biblioteca.
 import "server-only";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
+import {purchasedEncounterAccess} from "@/lib/encounters/access";
+import {getEncounterSchedule} from "@/lib/encounters/schedules";
 import {purchasedAccess} from "@/lib/ebooks/access";
 
 export type PaidOrderForMaterials={
@@ -48,7 +50,8 @@ export async function getStudentMaterialsForOrder(order:PaidOrderForMaterials):P
   const permitted=new Set((allowed??[]).map(item=>item.material_id));
   const today=brasiliaCivilDay();
   const paidDay=brasiliaCivilDay(new Date(order.paid_at));
-  const {active,until:expiresAt}=purchasedAccess(order);
+  const {active,until:expiresAt}=product.product_type==="online_event"
+    ? purchasedEncounterAccess(order,await getEncounterSchedule(order.product_id)) : purchasedAccess(order);
   return (links??[]).flatMap(link=>{
     const file=fileMap.get(link.material_id);
     if(!file||!permitted.has(link.material_id))return [];

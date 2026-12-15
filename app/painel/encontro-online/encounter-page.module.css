@@ -108,3 +108,26 @@
 .errorText { color: #a42c2c; }
 
 @media (max-width:760px){.eventBody{padding:10px}}
+
+.listCard,.eventHeader{display:grid;grid-template-columns:minmax(210px,260px) minmax(0,1fr);gap:24px;align-items:center;padding:var(--dv-card-padding)}
+.listCard{grid-template-columns:minmax(210px,260px) minmax(0,1fr) auto}
+.listInfo{min-width:0}
+.listInfo .productTitle{margin:10px 0 6px}
+.calendarGroup{display:flex;align-items:center;gap:14px}
+.calendar{flex:none;width:86px;overflow:hidden;border:1px solid var(--dv-border);background:var(--dv-soft);border-radius:10px;text-align:center;box-shadow:var(--dv-card-shadow)}
+.calendarMonth{display:block;padding:7px 4px;background:var(--dv-menu-active);color:var(--dv-navy);font-size:11px;font-weight:750;text-transform:capitalize}
+.calendarDay{display:block;padding:8px 0 0;color:var(--dv-navy);font:700 35px/1.05 var(--dv-title)}
+.calendarYear{display:block;padding:4px 0 9px;font-size:12px;color:var(--dv-muted)}
+.calendarInfo{display:grid;gap:4px;min-width:0}
+.calendarWeek{font-size:13px;font-weight:650;text-transform:capitalize;color:var(--dv-muted)}
+.calendarHours{font-size:17px;line-height:1.3}
+.calendarInfo .eventNotice{margin:0;font-size:12px;line-height:1.4}
+.neutralBadge{display:inline-block;border:1px solid var(--dv-border);border-radius:99px;padding:5px 10px;font-size:12px;font-weight:700;color:var(--dv-muted)}
+.backLink{display:inline-block;margin:0 0 16px;font-weight:750;color:var(--dv-navy);text-decoration:none}
+.backLink:hover{text-decoration:underline}
+.closedNote{margin:0;padding:var(--dv-card-padding);color:var(--dv-muted)}
+.unscheduled svg{flex:none}
+.unscheduled{display:flex;gap:8px;align-items:center;font-weight:700}
+.srOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media(max-width:1050px){.listCard{grid-template-columns:minmax(200px,240px) minmax(0,1fr)}.listCard>.primaryButton{grid-column:2}}
+@media(max-width:650px){.listCard,.eventHeader{grid-template-columns:minmax(0,1fr);gap:16px}.listCard>.primaryButton{grid-column:1;width:100%;justify-content:center}.calendarGroup{gap:16px}}

@@ -22,6 +22,8 @@ on:
       - "supabase/migrations/20261112_encounter_materials.sql"
       - "supabase/migrations/20261112_encounter_reminder_dispatches.sql"
       - "lib/encounters/**"
+      - "supabase/migrations/20261215_encounter_schedules.sql"
+      - "tests/encounter-schedule-access.test.mjs"
       - ".github/workflows/encounter-online-reminder.yml"
       - "tests/individual-ebook-encounter-products.test.mjs"
       - "tests/encounter-page-visual-parity.test.mjs"
@@ -69,7 +71,7 @@ jobs:
       - run: node --test tests/commerce-v2-student-materials.test.mjs
       - run: node --test tests/commerce-v2-material-eligibility.test.mjs
       - run: node --test tests/commerce-v2-material-library-categories.test.mjs
-      - run: node --test tests/ebook-civil-expiry.test.mjs
+      - run: node --test tests/ebook-civil-expiry.test.mjs tests/encounter-schedule-access.test.mjs
       - run: node --test tests/commerce-v2-customer-delivery.test.mjs
       - run: npm run lint
       - run: npm run build

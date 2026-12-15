@@ -4,9 +4,12 @@ import Link from "next/link";
 import {redirect} from "next/navigation";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
-import {purchasedAccess,ebookAccessDateLabel} from "@/lib/ebooks/access";
+import {ebookAccessDateLabel} from "@/lib/ebooks/access";
+import {purchasedEncounterAccess,encounterHours,encounterDetailHref,FIRST_ENCOUNTER_CODE,type EncounterSchedule} from "@/lib/encounters/access";
+import {getEncounterSchedules} from "@/lib/encounters/schedules";
+import CustomerIcon from "../customer-icon";
 import {confirmEncounterAttendance} from "./actions";
-import {getStudentMaterialsForOrder} from "@/lib/commerce-v2/student-delivery";
+import {brasiliaCivilDay,getStudentMaterialsForOrder} from "@/lib/commerce-v2/student-delivery";
 import {parseEncounterLink} from "@/lib/commerce-v2/encounter-link";
 import ProductPage from "../product-page";
 import MaterialLibrary from "../material-library";
@@ -16,11 +19,29 @@ import styles from "./encounter-page.module.css";
 
 export const metadata:Metadata={title:"Meus Encontros Online | Diana Voltolini",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
-type Props={searchParams:Promise<{salvo?:string;erro?:string}>};
+type Props={searchParams:Promise<{pedido?:string;salvo?:string;erro?:string}>};
 type Product={id:string;code:string;name:string;checkout_description:string|null};
 type PaidOrder={id:string;product_id:string;customer_name:string;paid_at:string;created_at:string;access_days?:number|null};
 
-const knownEncounterCode="ENC-RT-2027-001";
+function eventTitle(product:Product){return product.code===FIRST_ENCOUNTER_CODE?"Reforma Tributária na Prática: Compras e Faturamento em 2027":product.name;}
+function Calendar({schedule}:{schedule:EncounterSchedule|undefined}){
+ if(!schedule)return <div className={styles.unscheduled}><CustomerIcon name="calendar"/> Data a confirmar</div>;
+ const date=new Date(schedule.event_date+"T12:00:00Z");
+ const format=(options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",...options}).format(date);
+ return <div className={styles.calendarGroup}>
+   <div className={styles.calendar} aria-hidden="true">
+     <span className={styles.calendarMonth}>{format({month:"long"})}</span>
+     <strong className={styles.calendarDay}>{format({day:"2-digit"})}</strong>
+     <span className={styles.calendarYear}>{format({year:"numeric"})}</span>
+   </div>
+   <div className={styles.calendarInfo}>
+     <span className={styles.calendarWeek}>{format({weekday:"long"})}</span>
+     <strong className={styles.calendarHours}>{encounterHours(schedule)}</strong>
+     <span className={styles.eventNotice}>Horário de Brasília · Encontro ao vivo</span>
+     <span className={styles.srOnly}>{format({dateStyle:"full"})}</span>
+   </div>
+ </div>;
+}
 const materials=[
   "Apresentação em PDF",
   "Exercícios e documentos fiscais simulados",
@@ -50,52 +71,66 @@ export default async function EncounterPage({searchParams}:Props){
         .order("paid_at",{ascending:false}).limit(100)
     : {data:[] as PaidOrder[],error:null};
   if(ordersError) throw new Error("Não foi possível consultar suas inscrições.");
-  const purchases=((orders??[]) as PaidOrder[]).filter(order=>purchasedAccess(order).active);
-  const confirmationResult= purchases.length
-    ? await db.from("encounter_attendance_confirmations")
-       .select("order_id,attendee_name,attendance_status,terms_acknowledged_at,reminder_opt_in")
-       .eq("user_id",uid).in("order_id",purchases.map(o=>o.id))
-    : {data:[],error:null};
-  if(confirmationResult.error) throw new Error("Não foi possível consultar suas confirmações.");
-  const confirmations=new Map((confirmationResult.data??[]).map(row=>[row.order_id,row]));
-  const {data:availableMaterials,error:materialsError}=purchases.length
-    ? await db.from("encounter_materials").select("id,product_id,title,display_order,storage_path,published_at")
-      .in("product_id",ids).eq("active",true)
-      .lte("published_at",new Date().toISOString())
-      .order("display_order",{ascending:true})
-    : {data:[],error:null};
-  if(materialsError) throw new Error("Não foi possível consultar os materiais do encontro.");
-  const studentMaterialsByOrder=new Map(await Promise.all(purchases.map(async order=>
-    [order.id,await getStudentMaterialsForOrder(order)] as const
-  )));
+  const schedules=await getEncounterSchedules(catalog);
+  const today=brasiliaCivilDay();
+  const purchases=((orders??[]) as PaidOrder[]).sort((a,b)=>{
+    const aDate=schedules.get(a.product_id)?.event_date??"9999";
+    const bDate=schedules.get(b.product_id)?.event_date??"9999";
+    const aUpcoming=aDate>=today,bUpcoming=bDate>=today;
+    if(aUpcoming!==bUpcoming)return aUpcoming?-1:1;
+    return aUpcoming?aDate.localeCompare(bDate):bDate.localeCompare(aDate);
+  });
   const search=await searchParams;
-  const purchasedProductIds=[...new Set(purchases.map(order=>order.product_id))];
-  const accessLinks=purchasedProductIds.length
-    ? await db.from("encounter_access_links").select("product_id,url").in("product_id",purchasedProductIds)
-    : {data:[],error:null};
-  if(accessLinks.error) console.error("Encounter access links:",accessLinks.error.code);
-  const linksByProduct=new Map((accessLinks.data??[]).map(link=>[link.product_id,parseEncounterLink(link.url)]));
-
-  return <ProductPage title="Meus Encontros Online" description="Suas inscrições, materiais e orientações, organizados por encontro.">
+  const selected=purchases.find(order=>order.id===search.pedido);
+  if(search.pedido&&!selected)redirect("/painel/encontro-online");
+  if(!selected)return <ProductPage title="Meus Encontros Online" description="Suas inscrições, materiais e orientações, organizados por encontro.">
     <div className={styles.stack}>
-    {!purchases.length && <section className={`${styles.encounterCard} ${styles.empty}`}>
-      <h2 className={styles.productTitle}>Você não possui encontros com acesso vigente</h2>
-      <p>Consulte suas inscrições anteriores em Minhas Compras. Novas inscrições aparecem após a confirmação do pagamento.</p>
-      <Link className={styles.primaryButton} href="/painel/outros-produtos">Conhecer os encontros →</Link>
-    </section>}
-    {purchases.map(order=>{
-      const product=catalog.find(item=>item.id===order.product_id);
-      if(!product)return null;
-      const isFirstEncounter=product.code===knownEncounterCode;
-      const {active:inAccessPeriod,until:expiresAt}=purchasedAccess(order);
-      const confirmation=confirmations.get(order.id);
-      const publishedMaterials=(availableMaterials??[]).filter(item=>item.product_id===order.product_id);
-      const studentMaterials=studentMaterialsByOrder.get(order.id)??[];
+      {!purchases.length&&<section className={`${styles.encounterCard} ${styles.empty}`}>
+        <h2 className={styles.productTitle}>Você ainda não possui inscrições</h2>
+        <p>Novas inscrições aparecem após a confirmação do pagamento.</p>
+        <Link className={styles.primaryButton} href="/painel/outros-produtos">Conhecer os encontros →</Link>
+      </section>}
+      {purchases.map(order=>{
+        const product=catalog.find(item=>item.id===order.product_id);
+        if(!product)return null;
+        const schedule=schedules.get(order.product_id);
+        const {active,until}=purchasedEncounterAccess(order,schedule);
+        return <article key={order.id} className={`${styles.encounterCard} ${styles.listCard}`}>
+          <Calendar schedule={schedule}/>
+          <div className={styles.listInfo}>
+            <span className={active?styles.paidBadge:styles.neutralBadge}>{!schedule?"Data a confirmar":active?"Inscrição confirmada":"Acesso encerrado"}</span>
+            <h2 className={styles.productTitle}>{eventTitle(product)}</h2>
+            {until&&<p className={styles.eventNotice}>{active?"Acesso aos materiais até ":"Acesso encerrado em "}{ebookAccessDateLabel(until)}</p>}
+          </div>
+          <Link className={styles.primaryButton} href={encounterDetailHref(order.id)}>{active?"Acessar encontro":"Ver detalhes"} →</Link>
+        </article>;
+      })}
+    </div>
+  </ProductPage>;
+
+  const order=selected;
+  const product=catalog.find(item=>item.id===order.product_id)!;
+  const schedule=schedules.get(order.product_id);
+  const {active:inAccessPeriod,until:expiresAt}=purchasedEncounterAccess(order,schedule);
+  const isFirstEncounter=product.code===FIRST_ENCOUNTER_CODE;
+  // Carregar somente a inscrição selecionada, sempre vinculada ao usuário autenticado.
+  const [confirmationResult,materialsResult,studentMaterials,accessLinks]=inAccessPeriod?await Promise.all([
+    db.from("encounter_attendance_confirmations").select("order_id,attendee_name,attendance_status,terms_acknowledged_at,reminder_opt_in")
+      .eq("user_id",uid).eq("order_id",order.id).maybeSingle(),
+    db.from("encounter_materials").select("id,product_id,title,display_order,storage_path,published_at")
+      .eq("product_id",order.product_id).eq("active",true).lte("published_at",new Date().toISOString()).order("display_order",{ascending:true}),
+    getStudentMaterialsForOrder(order),
+    db.from("encounter_access_links").select("url").eq("product_id",order.product_id).maybeSingle(),
+  ]):[{data:null,error:null},{data:[],error:null},[],{data:null,error:null}] as const;
+  if(confirmationResult.error||materialsResult.error)throw new Error("Não foi possível consultar os dados deste encontro.");
+  if(accessLinks.error)console.error("Encounter access links:",accessLinks.error.code);
+  const confirmation=confirmationResult.data;
+  const publishedMaterials=materialsResult.data??[];
+  const accessLink=parseEncounterLink(accessLinks.data?.url??"");
       const v2EbookReady=studentMaterials.some(item=>item.category==="ebook" && item.isReleased);
-      const accessLink=linksByProduct.get(order.product_id);
       const confirmed=Boolean(confirmation?.terms_acknowledged_at);
       const entries:MaterialEntry[]=[
-        ...(isFirstEncounter&&!v2EbookReady?[{
+        ...(isFirstEncounter&&inAccessPeriod&&!v2EbookReady?[{
           id:"legacy-ebook",title:"IBS e CBS na Prática",category:"ebook",format:"PDF",
           available:inAccessPeriod,
           ...(inAccessPeriod?{downloadHref:"/api/ebooks/ibs-cbs-na-pratica/download?origem=encontro",previewHref:"/api/ebooks/ibs-cbs-na-pratica/download?origem=encontro&mode=view"}:{}),
@@ -111,21 +146,21 @@ export default async function EncounterPage({searchParams}:Props){
         ...(isFirstEncounter&&inAccessPeriod&&publishedMaterials.length===0&&studentMaterials.length===0
           ?materials.map((name,i)=>({id:"planned-"+i,title:name,category:"support",available:false,pendingLabel:"Previsto para janeiro de 2027"})):[]),
       ];
-      return <section className={styles.encounterCard} key={order.id}>
+  return <ProductPage title="Detalhes do encontro" description="Consulte sua inscrição, materiais e preferências.">
+    <Link className={styles.backLink} href="/painel/encontro-online">← Meus Encontros Online</Link>
+    <div className={styles.stack}>
+      <section className={styles.encounterCard} key={order.id}>
         <header className={styles.eventHeader}>
-          <span className={styles.paidBadge}>Inscrição confirmada</span>
-          <h2 className={styles.productTitle}>
-            {isFirstEncounter?"Reforma Tributária na Prática: Compras e Faturamento em 2027":product.name}
-          </h2>
-          {isFirstEncounter ? <>
-            <p className={styles.eventDate}><strong>21 de janeiro de 2027 · 19h30 às 21h</strong></p>
-            <p className={styles.eventNotice}>Horário de Brasília · Google Meet</p>
-          </> : <p className={styles.eventNotice}>{product.checkout_description??"Os detalhes e orientações deste encontro serão comunicados pela organização."}</p>}
-          {accessLink ? <a className={styles.primaryButton} href={accessLink.href} target="_blank" rel="noopener noreferrer">
-            {accessLink.label} ↗
-          </a> : <p className={styles.eventNotice}>O link de participação será disponibilizado aqui.</p>}
+          <Calendar schedule={schedule}/>
+          <div className={styles.listInfo}>
+            <span className={inAccessPeriod?styles.paidBadge:styles.neutralBadge}>{!schedule?"Data a confirmar":inAccessPeriod?"Inscrição confirmada":"Acesso encerrado"}</span>
+            <h2 className={styles.productTitle}>{eventTitle(product)}</h2>
+            {inAccessPeriod&&(accessLink ? <a className={styles.primaryButton} href={accessLink.href} target="_blank" rel="noopener noreferrer">
+              {accessLink.label} ↗
+            </a> : <p className={styles.eventNotice}>O link de participação será disponibilizado aqui.</p>)}
+          </div>
         </header>
-
+        {!inAccessPeriod?<p className={styles.closedNote}>{schedule?"O período de acesso aos materiais deste encontro foi encerrado.":"A programação deste encontro ainda será confirmada pela organização."}</p>:
         <div className={styles.eventBody}>
           <MaterialLibrary title="Materiais do encontro"
             entries={entries}
@@ -161,9 +196,8 @@ export default async function EncounterPage({searchParams}:Props){
               </form>
             </details>
           </section>
-        </div>
-      </section>;
-    })}
+        </div>}
+      </section>
     </div>
   </ProductPage>;
 }

@@ -5,8 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { ensureClientAccess } from "@/lib/supabase/client-access";
 import { purchasedAccess, type PurchasedAccessOrder } from "@/lib/ebooks/access";
 
+import { purchasedEncounterAccess } from "@/lib/encounters/access";
+import { getEncounterSchedule } from "@/lib/encounters/schedules";
+
 // Uma compra confirmada de qualquer um dos dois produtos concede acesso
-// ao MESMO e-book. Cada pagamento inicia o prazo contratado no pedido.
+// ao MESMO e-book. O prazo do encontro parte da agenda, não do pagamento.
 // A aquisição do encontro é também o registro da inscrição nessa turma.
 export const EBOOK_PRODUCT_CODE = "EBOOK-IBSCBS-001";
 export const ENCOUNTER_PRODUCT_CODE = "ENC-RT-2027-001";
@@ -67,14 +70,17 @@ export async function getEbookPurchaseAccess(userId: string) {
 
   const paidOrders = orders ?? [];
   const directEbookOrders = paidOrders.filter(order => order.product_id === ebookId);
-  function summarize(items:PurchasedAccessOrder[]){
-    const rights=items.map(order=>purchasedAccess(order));
+  const schedule=encounterId?await getEncounterSchedule(encounterId):undefined;
+  function summarize(items:PurchasedAccessOrder[],encounter=false){
+    const rights=items.map(order=>encounter?purchasedEncounterAccess(order,schedule):purchasedAccess(order));
     const unlimited=rights.some(right=>right.active&&!right.until);
     const dates=rights.flatMap(right=>right.until?[right.until.getTime()]:[]);
     return {active:rights.some(right=>right.active),until:unlimited||!dates.length?null:new Date(Math.max(...dates))};
   }
   const direct=summarize(directEbookOrders);
-  const combined=summarize(paidOrders);
+  const encounterOrders=paidOrders.filter(order=>order.product_id===encounterId);
+  const event=summarize(encounterOrders,true);
+  const combined={active:direct.active||event.active,until:(direct.active&&!direct.until)||(event.active&&!event.until)?null:[direct.until,event.until].filter((d):d is Date=>d!==null).sort((a,b)=>b.getTime()-a.getTime())[0]??null};
   const directEbookExpiresAt=direct.until;
   const expiresAt=combined.until;
   return {
@@ -82,7 +88,7 @@ export async function getEbookPurchaseAccess(userId: string) {
     hasDirectEbookOrder: directEbookOrders.length > 0,
     directEbookExpiresAt,
     directEbookActive: direct.active,
-    hasEncounterOrder: Boolean(encounterId && paidOrders.some(order => order.product_id === encounterId && purchasedAccess(order).active)),
+    hasEncounterOrder: event.active,
     expiresAt,
     isActive: combined.active,
   };
