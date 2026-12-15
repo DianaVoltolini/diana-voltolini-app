@@ -9,7 +9,6 @@ import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { parseEncounterLink } from "@/lib/commerce-v2/encounter-link";
 
 const route = "/torre/comercio-v2/produtos";
-const turmaRoute = "/torre/encontro-online/turmas";
 
 function read(form: FormData, key: string, max: number): string {
   return String(form.get(key) ?? "").trim().slice(0, max + 1);
@@ -265,18 +264,16 @@ export async function saveEncounterSchedule(form:FormData){
   const id=read(form,"product_id",36);
   const schedule={event_date:read(form,"event_date",10),starts_at:read(form,"starts_at",5),ends_at:read(form,"ends_at",5)};
   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)||!validEncounterSchedule(schedule))
-    redirect(turmaRoute+"?erro=agenda_encontro");
+    redirect(route+"?erro=agenda_encontro#links-encontros");
   const db=getSupabaseAdmin();
   const {data:product,error:lookupError}=await db.from("commerce_v2_products").select("id")
     .eq("sales_product_id",id).eq("product_type","online_event").maybeSingle();
-  if(lookupError||!product)redirect(turmaRoute+"?erro=salvar_agenda_encontro");
+  if(lookupError||!product)redirect(route+"?erro=salvar_agenda_encontro#links-encontros");
   const {error}=await db.from("encounter_schedules").upsert({product_id:id,...schedule},{onConflict:"product_id"});
-  if(error)redirect(turmaRoute+"?erro=salvar_agenda_encontro");
+  if(error)redirect(route+"?erro=salvar_agenda_encontro#links-encontros");
   revalidatePath(route);
-  revalidatePath(turmaRoute);
-  revalidatePath("/torre/encontro-online");
   revalidatePath("/painel","layout");
-  redirect(turmaRoute+"?agendaSalva=1");
+  redirect(route+"?agendaSalva=1#links-encontros");
 }
 
 export async function saveEncounterAccessLink(form: FormData) {
@@ -285,24 +282,22 @@ export async function saveEncounterAccessLink(form: FormData) {
   const rawUrl = read(form, "encounter_url", 500);
   const link = parseEncounterLink(rawUrl);
   if (!/^[a-f0-9-]{36}$/i.test(id) || (rawUrl && !link)) {
-    redirect(turmaRoute + "?erro=link_encontro");
+    redirect(route + "?erro=link_encontro#links-encontros");
   }
 
   const db = getSupabaseAdmin();
   const { data: product, error: lookupError } = await db.from("commerce_v2_products")
     .select("id").eq("sales_product_id", id).eq("product_type","online_event").maybeSingle();
-  if (lookupError || !product) redirect(turmaRoute + "?erro=salvar_link_encontro");
+  if (lookupError || !product) redirect(route + "?erro=salvar_link_encontro#links-encontros");
 
   const { error } = link
     ? await db.from("encounter_access_links").upsert({ product_id: id, url: link.href })
     : await db.from("encounter_access_links").delete().eq("product_id", id);
-  if (error) redirect(turmaRoute + "?erro=salvar_link_encontro");
+  if (error) redirect(route + "?erro=salvar_link_encontro#links-encontros");
 
   revalidatePath(route);
-  revalidatePath(turmaRoute);
-  revalidatePath("/torre/encontro-online");
   revalidatePath("/painel/encontro-online");
-  redirect(turmaRoute + "?linkSalvo=1");
+  redirect(route + "?linkSalvo=1#links-encontros");
 }
 
 export async function saveProductMaterial(form: FormData) {
