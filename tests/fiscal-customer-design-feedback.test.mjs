@@ -4,6 +4,8 @@ import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const customer=read("app/painel/analises-fiscais/[id]/page.tsx");
 const form=read("app/painel/analises-fiscais/feedback-action.ts");
+const sharedForm=read("app/painel/avaliacoes/review-form.tsx");
+const validation=read("lib/customer/review-form.ts");
 const db=read("supabase/migrations/20261205_fiscal_analysis_feedback.sql");
 const torre=read("app/torre/analises-fiscais/[id]/page.tsx");
 const purchases=read("app/painel/minhas-compras/page.tsx");
@@ -30,7 +32,8 @@ test("feedback depende de conclusão e da identidade do cliente, uma por contrat
  assert.match(form,/found\.request\.status!=="completed"/);
  assert.match(form,/!found\.request\.paid_at/);
  assert.match(form,/request_id:id,user_id:found\.uid/);
- assert.match(form,/allowPublication&&form\.get\("allow_name_publication"\)==="yes"/);
+ assert.match(form,/parseReviewForm\(form\)/);
+ assert.match(validation,/allow_publication:consent!=="private",allow_name_publication:consent==="named"/);
  assert.match(db,/request_id uuid not null unique/);
  assert.match(db,/rating between 1 and 5/);
  assert.match(db,/r\.user_id=new\.user_id and r\.status='completed' and r\.paid_at is not null/);
@@ -39,7 +42,8 @@ test("feedback depende de conclusão e da identidade do cliente, uma por contrat
 });
 test("nenhum depoimento publicado automaticamente e Torre mostra consentimento",()=>{
  assert.match(customer,/allow_publication/);
- assert.match(customer,/allow_name_publication/);
+ assert.match(sharedForm,/value="private" defaultChecked/);
+ assert.match(sharedForm,/value="named"/);
  assert.match(torre,/Avaliação do cliente/);
  assert.match(torre,/allow_publication/);
  assert.match(torre,/revisão editorial/);
