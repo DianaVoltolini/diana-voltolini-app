@@ -50,6 +50,9 @@ export async function saveStudentDelivery(form:FormData){
   },{onConflict:"product_id,material_id"});
   if(error){console.error("[commerce-v2-material-delivery] save",error.code);go(productId,"erro=salvar");}
   revalidatePath(base);
+  revalidatePath("/torre/comercio-v2/produtos");
+  revalidatePath("/torre/comercio-v2/produtos/novo");
+  revalidatePath("/painel","layout");
   go(productId,"salvo=1");
 }
 export async function removeStudentDelivery(form:FormData){
@@ -62,6 +65,9 @@ export async function removeStudentDelivery(form:FormData){
     .delete().eq("product_id",productId).eq("material_id",materialId);
   if(error){console.error("[commerce-v2-material-delivery] remove",error.code);go(productId,"erro=salvar");}
   revalidatePath(base);
+  revalidatePath("/torre/comercio-v2/produtos");
+  revalidatePath("/torre/comercio-v2/produtos/novo");
+  revalidatePath("/painel","layout");
   go(productId,"removido=1");
 }
 
