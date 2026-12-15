@@ -24,17 +24,18 @@ test("e-books aproveitam a página existente",()=>{
 test("análise individual exibe dados existentes sem habilitar cobrança",()=>{
  assert.match(analysis,/fiscal_analysis_requests/);
  assert.match(analysis,/fiscal_analysis_quotes/);
- assert.match(analysis,/dash\.summaryGrid/);
+ assert.match(analysis,/className=\{styles\.summary\} aria-label="Resumo das Análises Fiscais"/);
  assert.match(analysis,/Propostas enviadas/);
  assert.match(analysis,/Validade/);
  assert.match(analysis,/\/torre\/analises-fiscais\/\$\{r\.id\}/);
 });
 test("encontro consulta produto e pedidos reais e aproveita área comercial",()=>{
- assert.match(encounter,/ENC-RT-2027-001/);
- assert.match(encounter,/\.eq\("product_id",product\.id\)/);
+ const data=read("lib/encounters/tower-data.ts");
+ assert.match(data,/\.eq\("product_type","online_event"\)/);
+ assert.match(data,/\.eq\("product_id",event\.id\)/);
  assert.match(encounter,/paidAmount/);
  assert.match(encounter,/\/torre\/comercio-v2\/produtos/);
  assert.match(encounter,/\/torre\/comercio-v2\/ofertas/);
  assert.match(encounter,/\/torre\/comercio-v2\/paginas/);
- assert.match(encounter,/painel\.module\.css/);
+ assert.match(encounter,/commercial\.module\.css/);
 });

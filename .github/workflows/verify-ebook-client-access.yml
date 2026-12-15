@@ -22,6 +22,9 @@ on:
       - "supabase/migrations/20261112_encounter_materials.sql"
       - "supabase/migrations/20261112_encounter_reminder_dispatches.sql"
       - "lib/encounters/**"
+      - "app/torre/encontro-online/**"
+      - "tests/torre-encounter-overview.test.mjs"
+      - "tests/torre-five-products-navigation.test.mjs"
       - "supabase/migrations/20261215_encounter_schedules.sql"
       - "tests/encounter-schedule-access.test.mjs"
       - ".github/workflows/encounter-online-reminder.yml"
@@ -69,7 +72,7 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
-      - run: node --test tests/individual-ebook-encounter-products.test.mjs
+      - run: node --test tests/individual-ebook-encounter-products.test.mjs tests/torre-encounter-overview.test.mjs tests/torre-five-products-navigation.test.mjs
       - run: node --test tests/encounter-page-visual-parity.test.mjs
       - run: node --test tests/customer-panel-approved-design.test.mjs tests/customer-panel-shared-style.test.mjs
       - run: node --test tests/customer-material-library.test.mjs tests/customer-material-preview-access.test.mjs

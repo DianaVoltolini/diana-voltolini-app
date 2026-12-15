@@ -3,7 +3,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 
-import {encounterHours,encounterDetailHref,FIRST_ENCOUNTER_CODE,purchasedEncounterAccess} from "./access";
+import {encounterHours,encounterDetailHref,encounterReminderKey,purchasedEncounterAccess} from "./access";
 import {getEncounterSchedules} from "./schedules";
 
 const BASE_URL="https://app.dianavoltolini.com.br";
@@ -75,7 +75,7 @@ export async function sendEncounterReminders(){
       const confirmation=known.get(order.id);
       if(!event||!schedule||!order.user_id||confirmation?.user_id!==order.user_id||!purchasedEncounterAccess(order,schedule).active)continue;
       // Preserve the historical key for the initial event; future events have their own key per date.
-      const KEY=event.code===FIRST_ENCOUNTER_CODE&&schedule.event_date==="2027-01-21"?"enc-rt-2027-one-day-before":"encounter-one-day-before-"+schedule.event_date;
+      const KEY=encounterReminderKey(event.code,schedule.event_date);
       const EVENT_TITLE=event.name;
       const EVENT_DATE=schedule.event_date.split("-").reverse().join("/")+", das "+encounterHours(schedule)+" (horário de Brasília)";
       const EVENT_URL=BASE_URL+encounterDetailHref(order.id);
