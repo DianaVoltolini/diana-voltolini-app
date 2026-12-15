@@ -4,7 +4,7 @@ import nodemailer from "nodemailer";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 
 import {encounterHours,encounterDetailHref,encounterReminderKey,purchasedEncounterAccess} from "./access";
-import {getEncounterSchedules} from "./schedules";
+import {getOrderEncounterSchedules} from "./classes";
 
 const BASE_URL="https://app.dianavoltolini.com.br";
 const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]??char));
@@ -45,8 +45,7 @@ export async function sendEncounterReminders(){
   if(!ids.length)return {eligible:0,sent:0,failed:0,skipped:"outside_window"};
   const {data:products,error:productError}=await db.from("products").select("id,code,name").in("id",ids);
   if(productError)throw productError;
-  const schedules=await getEncounterSchedules(products??[]);
-  const events=(products??[]).filter(p=>schedules.get(p.id)?.event_date===tomorrowDate);
+  const events=products??[];
   if(!events.length)return {eligible:0,sent:0,failed:0,skipped:"outside_window"};
   const orders=[];
   for(let offset=0;;offset+=200){
@@ -56,11 +55,13 @@ export async function sendEncounterReminders(){
     orders.push(...(data??[]));
     if((data??[]).length<200)break;
   }
-  if(!orders.length)return {eligible:0,sent:0,failed:0};
+  const {schedules}=await getOrderEncounterSchedules(orders,events);
+  const dueOrders=orders.filter(o=>schedules.get(o.id)?.event_date===tomorrowDate);
+  if(!dueOrders.length)return {eligible:0,sent:0,failed:0,skipped:"outside_window"};
   const known=new Map<string,{attendee_name:string;user_id:string}>();
-  for(let offset=0;offset<orders.length;offset+=200){
+  for(let offset=0;offset<dueOrders.length;offset+=200){
     const {data,error}=await db.from("encounter_attendance_confirmations").select("order_id,attendee_name,user_id")
-      .in("order_id",orders.slice(offset,offset+200).map(o=>o.id)).eq("attendance_status","confirmed")
+      .in("order_id",dueOrders.slice(offset,offset+200).map(o=>o.id)).eq("attendance_status","confirmed")
       .eq("reminder_opt_in",true).not("terms_acknowledged_at","is",null);
     if(error)throw error;
     for(const row of data??[])known.set(row.order_id,row);
@@ -69,9 +70,9 @@ export async function sendEncounterReminders(){
   const {transport,from}=smtpTransport();
   let sent=0,failed=0,eligible=0;
   try{
-    for(const order of orders){
+    for(const order of dueOrders){
       const event=events.find(p=>p.id===order.product_id);
-      const schedule=schedules.get(order.product_id);
+      const schedule=schedules.get(order.id);
       const confirmation=known.get(order.id);
       if(!event||!schedule||!order.user_id||confirmation?.user_id!==order.user_id||!purchasedEncounterAccess(order,schedule).active)continue;
       // Preserve the historical key for the initial event; future events have their own key per date.
