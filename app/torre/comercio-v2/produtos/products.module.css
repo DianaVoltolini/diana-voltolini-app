@@ -25,12 +25,6 @@
 .deliveryEditor>.editForm{padding:0}
 .deliveryEditor summary{cursor:pointer;font-weight:700}
 .deliveryEditor details[open] summary{margin-bottom:12px}
-.calendar{width:84px;flex:none;border:1px solid #e2ded5;border-radius:8px;text-align:center;overflow:hidden;background:#fff;display:grid;color:#102033;gap:4px;padding-bottom:7px}
-.calendar span:first-child{background:#e9a04b;font-size:12px;padding:6px;text-transform:capitalize;font-weight:700}
-.calendar strong{font-size:30px;line-height:1}
-.calendar span:last-child{font-size:12px;color:#536372}
-.turmaInfo{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
-.turmaInfo>div:last-child{flex:1;min-width:180px}
 @media(max-width:760px){.materialGrid,.editorIdentity{grid-template-columns:1fr}.product{padding:17px}}
 .editorIdentity small{display:block;margin-top:6px}
 .deliveryEditor summary svg{vertical-align:middle;margin-right:4px}
