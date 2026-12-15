@@ -73,3 +73,13 @@ test("inscrição na lista existente é atômica, deduplicada e depende exclusiv
  assert.equal((sql.match(/INSERT INTO public.marketing_newsletter_subscribers/g)||[]).length,1);
  assert.match(sql,/REVOKE ALL ON FUNCTION public\.submit_public_testimonial\(text,integer,text,boolean,boolean,text,boolean\) FROM PUBLIC,anon,authenticated/);
 });
+
+test("migração aditiva mantém regras de consentimento e usa created_at de cada uma das três origens",()=>{
+ const original=read("supabase/migrations/20261215_testimonial_publication.sql");
+ const next=read("supabase/migrations/20261215_testimonial_review_date.sql");
+ assert.equal((next.match(/f.created_at AS reviewed_at/g)||[]).length,3);
+ assert.match(next,/s.updated_at, s.reviewed_at/);
+ // Comparação literal da view antiga após retirar a adição: evita mudanças acidentais de filtros, grants ou consentimento.
+ assert.equal(next.slice(next.indexOf("CREATE OR REPLACE VIEW")).replaceAll(", f.created_at AS reviewed_at","").replace("s.updated_at, s.reviewed_at","s.updated_at"),original.slice(original.indexOf("CREATE OR REPLACE VIEW")));
+ assert.doesNotMatch(next,/contact_email|newsletter_consented_at|user_id|\bDROP\b|\bDELETE\b/);
+});
