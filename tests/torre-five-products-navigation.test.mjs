@@ -32,7 +32,7 @@ test("análise individual exibe dados existentes sem habilitar cobrança",()=>{
 test("encontro consulta produto e pedidos reais e aproveita área comercial",()=>{
  const data=read("lib/encounters/tower-data.ts");
  assert.match(data,/\.eq\("product_type","online_event"\)/);
- assert.match(data,/\.eq\("product_id",event\.id\)/);
+ assert.match(data,/\.eq\("product_id",saleId\)/);
  assert.match(encounter,/paidAmount/);
  assert.match(encounter,/\/torre\/comercio-v2\/produtos/);
  assert.match(encounter,/\/torre\/comercio-v2\/ofertas/);
