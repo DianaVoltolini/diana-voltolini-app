@@ -6,7 +6,7 @@ import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {ebookAccessDateLabel} from "@/lib/ebooks/access";
 import {purchasedEncounterAccess,encounterHours,encounterDetailHref,FIRST_ENCOUNTER_CODE,type EncounterSchedule} from "@/lib/encounters/access";
-import {getEncounterSchedules} from "@/lib/encounters/schedules";
+import {getOrderEncounterSchedules,usesLegacyConfiguration} from "@/lib/encounters/classes";
 import CustomerIcon from "../customer-icon";
 import {confirmEncounterAttendance} from "./actions";
 import {brasiliaCivilDay,getStudentMaterialsForOrder} from "@/lib/commerce-v2/student-delivery";
@@ -71,11 +71,11 @@ export default async function EncounterPage({searchParams}:Props){
         .order("paid_at",{ascending:false}).limit(100)
     : {data:[] as PaidOrder[],error:null};
   if(ordersError) throw new Error("Não foi possível consultar suas inscrições.");
-  const schedules=await getEncounterSchedules(catalog);
+  const {schedules,classes}=await getOrderEncounterSchedules(orders??[],catalog);
   const today=brasiliaCivilDay();
   const purchases=((orders??[]) as PaidOrder[]).sort((a,b)=>{
-    const aDate=schedules.get(a.product_id)?.event_date??"9999";
-    const bDate=schedules.get(b.product_id)?.event_date??"9999";
+    const aDate=schedules.get(a.id)?.event_date??"9999";
+    const bDate=schedules.get(b.id)?.event_date??"9999";
     const aUpcoming=aDate>=today,bUpcoming=bDate>=today;
     if(aUpcoming!==bUpcoming)return aUpcoming?-1:1;
     return aUpcoming?aDate.localeCompare(bDate):bDate.localeCompare(aDate);
@@ -93,13 +93,13 @@ export default async function EncounterPage({searchParams}:Props){
       {purchases.map(order=>{
         const product=catalog.find(item=>item.id===order.product_id);
         if(!product)return null;
-        const schedule=schedules.get(order.product_id);
+        const schedule=schedules.get(order.id);
         const {active,until}=purchasedEncounterAccess(order,schedule);
         return <article key={order.id} className={`${styles.encounterCard} ${styles.listCard}`}>
           <Calendar schedule={schedule}/>
           <div className={styles.listInfo}>
             <span className={active?styles.paidBadge:styles.neutralBadge}>{!schedule?"Data a confirmar":active?"Inscrição confirmada":"Acesso encerrado"}</span>
-            <h2 className={styles.productTitle}>{eventTitle(product)}</h2>
+            <h2 className={styles.productTitle}>{eventTitle(product)}{classes.get(order.id)?" · Turma "+String(classes.get(order.id)!.class_number).padStart(2,"0"):""}</h2>
             {until&&<p className={styles.eventNotice}>{active?"Acesso aos materiais até ":"Acesso encerrado em "}{ebookAccessDateLabel(until)}</p>}
           </div>
           <Link className={styles.primaryButton} href={encounterDetailHref(order.id)}>{active?"Acessar encontro":"Ver detalhes"} →</Link>
@@ -110,17 +110,18 @@ export default async function EncounterPage({searchParams}:Props){
 
   const order=selected;
   const product=catalog.find(item=>item.id===order.product_id)!;
-  const schedule=schedules.get(order.product_id);
+  const schedule=schedules.get(order.id);
   const {active:inAccessPeriod,until:expiresAt}=purchasedEncounterAccess(order,schedule);
-  const isFirstEncounter=product.code===FIRST_ENCOUNTER_CODE;
+  const turma=classes.get(order.id);
+  const isFirstEncounter=product.code===FIRST_ENCOUNTER_CODE&&(!turma||turma.class_number===1);
   // Carregar somente a inscrição selecionada, sempre vinculada ao usuário autenticado.
   const [confirmationResult,materialsResult,studentMaterials,accessLinks]=inAccessPeriod?await Promise.all([
     db.from("encounter_attendance_confirmations").select("order_id,attendee_name,attendance_status,terms_acknowledged_at,reminder_opt_in")
       .eq("user_id",uid).eq("order_id",order.id).maybeSingle(),
-    db.from("encounter_materials").select("id,product_id,title,display_order,storage_path,published_at")
-      .eq("product_id",order.product_id).eq("active",true).lte("published_at",new Date().toISOString()).order("display_order",{ascending:true}),
+    (!turma||turma.class_number===1)?db.from("encounter_materials").select("id,product_id,title,display_order,storage_path,published_at")
+      .eq("product_id",order.product_id).eq("active",true).lte("published_at",new Date().toISOString()).order("display_order",{ascending:true}):Promise.resolve({data:[],error:null}),
     getStudentMaterialsForOrder(order),
-    db.from("encounter_access_links").select("url").eq("product_id",order.product_id).maybeSingle(),
+    usesLegacyConfiguration(turma)?db.from("encounter_access_links").select("url").eq("product_id",order.product_id).maybeSingle():Promise.resolve({data:{url:turma?.meeting_url},error:null}),
   ]):[{data:null,error:null},{data:[],error:null},[],{data:null,error:null}] as const;
   if(confirmationResult.error||materialsResult.error)throw new Error("Não foi possível consultar os dados deste encontro.");
   if(accessLinks.error)console.error("Encounter access links:",accessLinks.error.code);
@@ -154,7 +155,7 @@ export default async function EncounterPage({searchParams}:Props){
           <Calendar schedule={schedule}/>
           <div className={styles.listInfo}>
             <span className={inAccessPeriod?styles.paidBadge:styles.neutralBadge}>{!schedule?"Data a confirmar":inAccessPeriod?"Inscrição confirmada":"Acesso encerrado"}</span>
-            <h2 className={styles.productTitle}>{eventTitle(product)}</h2>
+            <h2 className={styles.productTitle}>{eventTitle(product)}{classes.get(order.id)?" · Turma "+String(classes.get(order.id)!.class_number).padStart(2,"0"):""}</h2>
             {inAccessPeriod&&(accessLink ? <a className={styles.primaryButton} href={accessLink.href} target="_blank" rel="noopener noreferrer">
               {accessLink.label} ↗
             </a> : <p className={styles.eventNotice}>O link de participação será disponibilizado aqui.</p>)}
