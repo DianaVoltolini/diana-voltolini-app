@@ -3,7 +3,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {purchasedEncounterAccess} from "@/lib/encounters/access";
-import {getEncounterSchedule} from "@/lib/encounters/schedules";
+import {getOrderEncounterSchedule,getOrderClasses} from "@/lib/encounters/classes";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
@@ -26,11 +26,13 @@ export async function GET(request:NextRequest,{params}:{params:Promise<{id:strin
       .not("paid_at","is",null).maybeSingle();
     if(orderError)throw orderError;
     if(!order)return invalid(403,"Compra não autorizada.");
-    if(!purchasedEncounterAccess(order,await getEncounterSchedule(order.product_id)).active)return invalid(403,"O prazo de acesso aos materiais deste encontro terminou.");
+    if(!purchasedEncounterAccess(order,await getOrderEncounterSchedule(order)).active)return invalid(403,"O prazo de acesso aos materiais deste encontro terminou.");
     const {data:product,error:productError}=await db.from("commerce_v2_products")
       .select("id").eq("sales_product_id",order.product_id).eq("product_type","online_event").maybeSingle();
     if(productError)throw productError;
     if(!product)return invalid(403,"Produto não autorizado.");
+    const turma=(await getOrderClasses([order])).get(order.id);
+    if(turma&&turma.class_number!==1)return invalid(403,"Material de outra turma.");
     const {data:material,error:materialError}=await db.from("encounter_materials")
       .select("title,storage_bucket,storage_path,published_at")
       .eq("id",id).eq("product_id",order.product_id)
