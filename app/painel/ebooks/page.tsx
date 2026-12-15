@@ -1,6 +1,7 @@
 // app/painel/ebooks/page.tsx
 import type { Metadata } from "next";
 import ProductPage from "../product-page";
+import shared from "../product-page.module.css";
 import ProductOffer from "../product-offer";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -104,14 +105,14 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
   const feedback=consulta==="pago"?"Pagamento confirmado. Seu e-book está disponível abaixo.":
     consulta==="pendente"?"O Bling ainda não confirmou o pagamento. Consulte novamente mais tarde.":
     consulta==="aguarde"?"Aguarde antes de consultar novamente.":consulta==="erro"?"Não foi possível consultar o pagamento neste momento.":null;
-  const pendingCard=pending.length>0?<section style={{border:"1px solid #e1e7ed",borderRadius:9,padding:24,background:"#fff",marginBottom:20}}>
-    <h2>Pagamento em conferência</h2>
+  const pendingCard=pending.length>0?<section className={shared.surface} style={{marginBottom:"var(--dv-grid-gap)"}}>
+    <h2 className={shared.sectionTitle}>Pagamento em conferência</h2>
     <p>Você já pode utilizar sua Área do Cliente. O material será liberado após a confirmação do pagamento.</p>
-    {pending.map(order=><div key={order.id} style={{borderTop:"1px solid #e1e7ed",paddingTop:12,marginTop:12}}>
+    {pending.map(order=><div key={order.id} style={{borderTop:"1px solid var(--dv-border)",paddingTop:12,marginTop:12}}>
       <p><strong>{catalog.find(book=>book.id===order.product_id)?.name??"E-book"}</strong> · R$ {(order.amount_cents/100).toFixed(2).replace(".",",")}</p>
       <form action={verifyPendingPayment}>
         <input type="hidden" name="orderId" value={order.id}/>
-        <button type="submit" style={{background:"#c9a227",border:0,borderRadius:6,padding:"12px 20px",fontWeight:800,cursor:"pointer"}}>
+        <button type="submit" className={shared.primaryAction}>
           Já paguei — verificar pagamento
         </button>
       </form>
@@ -137,23 +138,23 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
     <ProductPage title="Meus E-books" description="Os e-books adquiridos, organizados individualmente para download durante o prazo de acesso.">
       {feedback&&<p role="status">{feedback}</p>}
       {pendingCard}
-      <div style={{display:"grid",gap:22}}>
+      <div style={{display:"grid",gap:"var(--dv-grid-gap)"}}>
         {ownedBooks.map(book=>{
           const selected=bestPurchasedOrder(bought.filter(order=>order.product_id===book.id))!;
           const {active,until:expiresAt}=purchasedAccess(selected);
           const isIbsCbs=book.code===EBOOK_PRODUCT_CODE;
           const planned=byProduct.get(book.id)??[];
           const newEbookReady=planned.some(item=>item.category==="ebook"&&item.isReleased);
-          return <section key={book.id} id={isIbsCbs ? "ibs-cbs-na-pratica" : "ebook-" + book.id} style={{scrollMarginTop:110,border:"1px solid #e1e7ed",borderTop:"4px solid #c9a227",borderRadius:9,background:"#fff",padding:"32px"}}>
-            <p style={{color:"#9f7d17",fontSize:12,fontWeight:800,letterSpacing:1.5}}>E-BOOK DIGITAL</p>
-            <h2 style={{fontFamily:"Georgia,serif",fontSize:27,margin:"0 0 16px"}}>{isIbsCbs?"IBS e CBS na Prática":book.name}</h2>
+          return <section key={book.id} id={isIbsCbs ? "ibs-cbs-na-pratica" : "ebook-" + book.id} className={shared.surface} style={{scrollMarginTop:"calc(var(--header-height) + 16px)"}}>
+            <p className={shared.eyebrow}>E-BOOK DIGITAL</p>
+            <h2 className={shared.cardTitle}>{isIbsCbs?"IBS e CBS na Prática":book.name}</h2>
             {isIbsCbs&&<p>Guia de 21 páginas sobre IBS, CBS, compras, vendas, créditos e emissão de notas fiscais.</p>}
-            <p style={{fontWeight:700,color:"#167241"}}>Pagamento confirmado</p>
+            <p className={shared.status}>Pagamento confirmado</p>
             <p>{expiresAt?<>Seu acesso ao e-book termina em <strong>{ebookAccessDateLabel(expiresAt)}</strong>.</>:"Acesso sem expiração."}</p>
             <p>Durante o período de acesso, você pode baixar a versão mais recente do material, incluindo eventuais atualizações sem custo adicional.</p>
             {active&&isIbsCbs&&!newEbookReady?
               <a href="/api/ebooks/ibs-cbs-na-pratica/download"
-                style={{display:"inline-block",background:"#c9a227",color:"#0d1b2a",padding:"12px 20px",borderRadius:5,fontWeight:700}}>
+                className={shared.primaryAction}>
                 Baixar e-book (PDF) ↓
               </a>:
               !active||(!newEbookReady&&planned.length===0)?<p style={{fontWeight:700,color:"#765b2b"}}>
@@ -161,12 +162,12 @@ export default async function EbooksPage({searchParams}:{searchParams:Promise<{c
               </p>:null}
             {planned.length>0&&<div style={{display:"grid",gap:12,marginTop:20}}>
               {planned.map(material=><div key={material.id} style={{
-                border:"1px solid #e1e7ed",padding:18,borderRadius:8,background:"#fff"
+                border:"1px solid var(--dv-border)",padding:14,borderRadius:"var(--dv-card-radius)",background:"var(--dv-soft)"
               }}>
                 <strong>{material.title}</strong>
                 {material.isReleased?
                   <p><a href={`/api/commerce-v2/materials/${material.id}/download?pedido=${bestPurchasedOrder(bought.filter(order=>order.product_id===book.id))?.id}`}
-                    style={{display:"inline-block",background:"#c9a227",color:"#102033",padding:"12px 20px",borderRadius:6,fontWeight:800,marginTop:12}}>
+                    className={shared.primaryAction}>
                     Baixar material ↓
                   </a></p>:
                   <p>{!active?"Prazo de acesso encerrado.":material.releaseDate?

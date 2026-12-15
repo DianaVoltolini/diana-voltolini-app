@@ -17,15 +17,16 @@ test("encontro usa o mesmo cabeçalho e fundo dos produtos do cliente",()=>{
  assert.match(shell,/\.shell\{[^}]*background:\s*var\(--dv-soft\)/);
  assert.doesNotMatch(page,/\.\.\/outros-produtos\/page\.module\.css/);
 });
-test("cards seguem cores, borda dourada, tipografia e botões do e-book",()=>{
- assert.match(css,/border-top:4px solid #c9a227/);
- assert.match(css,/background:#fff/);
- assert.match(css,/font-family:Georgia,serif/);
- assert.match(css,/background:#c9a227/);
- assert.match(css,/border-radius:9px/);
+test("encontros e e-books compartilham superfícies neutras, tipografia e ações da Visão Geral",()=>{
+ assert.match(css,/border:1px solid var\(--dv-border\)/);
+ assert.match(css,/background:var\(--dv-soft\)/);
+ assert.match(css,/font:700 var\(--dv-card-title-size\)\/1\.24 var\(--dv-title\)/);
+ assert.match(css,/composes:primaryAction from "\.\.\/product-page\.module\.css"/);
+ assert.doesNotMatch(css,/border-top:\s*[34]px solid/);
  assert.match(page,/className=\{styles\.encounterCard\}/);
  assert.match(page,/className=\{styles\.primaryButton\}/);
- assert.match(ebook,/borderTop:\s*"4px solid #c9a227"/);
+ assert.match(ebook,/className=\{shared\.surface\}/);
+ assert.match(ebook,/className=\{shared\.primaryAction\}/);
 });
 test("alterações visuais preservam materiais, download e preferências",()=>{
  assert.match(page,/purchases\.map\(order/);
