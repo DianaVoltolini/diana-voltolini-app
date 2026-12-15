@@ -29,7 +29,7 @@ function feedbackDraft(order:EncounterOrder,event:TowerEvent){
 
 function ManagementLinks(){
  return <div className={styles.actions}>
-  <Link href="/torre/encontro-online/turmas" className={css.secondary}>Gerenciar turmas</Link>
+  <Link href="/torre/comercio-v2/produtos#links-encontros" className={css.secondary}>Agenda e links</Link>
   <Link href="/torre/comercio-v2/produtos" className={css.secondary}>Produtos e materiais</Link>
   <Link href="/torre/comercio-v2/ofertas" className={css.secondary}>Ofertas e preços</Link>
   <Link href="/torre/comercio-v2/paginas" className={css.secondary}>Páginas de vendas</Link>
@@ -70,7 +70,7 @@ export default async function EncontroOnlineTorre({searchParams}:{searchParams:P
  const visible=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
  const hasErrors=data.orders===null||data.confirmations===null||data.dispatches===null||data.reviews===null||data.materials===null||data.meeting==="unknown"||result?.scheduleError;
  return <main className={css.page}>
-  <header className={css.header}><div><h1 className={css.title}>Encontro Online</h1><p className={css.subtitle}>Inscrições, materiais e comunicações de cada turma.</p></div><Link className={css.button} href="/torre/encontro-online/turmas">Gerenciar turmas</Link></header>
+  <header className={css.header}><div><h1 className={css.title}>Encontro Online</h1><p className={css.subtitle}>Inscrições, materiais e comunicações de cada turma.</p></div></header>
   <form className={styles.selector} method="get">
    <label htmlFor="turma">Selecione o encontro</label>
    <div><select id="turma" name="turma" defaultValue={event.id}>{result!.events.map(e=><option key={e.id} value={e.id}>{e.schedule?civilDate(e.schedule.event_date)+" — ":""}{e.name}</option>)}</select>
