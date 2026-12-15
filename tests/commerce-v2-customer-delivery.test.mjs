@@ -20,7 +20,7 @@ test("vínculo V2 e venda real é opcional e inativo até validação",()=>{
   assert.match(adminPage,/Ativar entrega aos clientes/);
 });
 test("regra de liberação exige produto ativado, material elegível e prazo",()=>{
-  assert.match(helper,/\.eq\("student_delivery_active",true\)/);
+  assert.match(helper,/if\(legacy\?!product\.student_delivery_active:!turma\?\.delivery_active\)return \[\]/);
   assert.match(helper,/\.eq\("available_to_student",true\)/);
   assert.match(helper,/\.eq\("is_archived",false\)/);
   assert.match(helper,/commerce_v2_material_product_eligibility/);
