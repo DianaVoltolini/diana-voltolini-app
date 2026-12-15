@@ -37,6 +37,7 @@ on:
       - "tests/customer-feedback.test.mjs"
       - "tests/testimonial-publication.test.mjs"
       - "supabase/migrations/20261215_testimonial_publication.sql"
+      - "supabase/migrations/20261215_testimonial_review_date.sql"
       - "app/api/fiscal-analysis/files/**"
       - "tests/fiscal-analysis-sidebar-purchase-link.test.mjs"
       - "app/painel/customer-sidebar.module.css"
