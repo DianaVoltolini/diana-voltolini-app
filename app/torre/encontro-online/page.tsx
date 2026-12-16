@@ -27,9 +27,9 @@ function feedbackDraft(order:EncounterOrder,event:TowerEvent){
  return "mailto:"+encodeURIComponent(local)+"@"+encodeURIComponent(domain)+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
 }
 
-function ManagementLinks(){
+function ManagementLinks({event}:{event?:TowerEvent}){
  return <div className={styles.actions}>
-  <Link href="/torre/comercio-v2/produtos#links-encontros" className={css.secondary}>Agenda e links</Link>
+  <Link href={event?"/torre/comercio-v2/produtos/novo?editar="+encodeURIComponent(event.catalog.id)+"#links-encontros":"/torre/comercio-v2/produtos?tipo=online_event"} className={css.secondary}>Agenda e links</Link>
   <Link href="/torre/comercio-v2/produtos" className={css.secondary}>Produtos e materiais</Link>
   <Link href="/torre/comercio-v2/ofertas" className={css.secondary}>Ofertas e preços</Link>
   <Link href="/torre/comercio-v2/paginas" className={css.secondary}>Páginas de vendas</Link>
@@ -90,7 +90,7 @@ export default async function EncontroOnlineTorre({searchParams}:{searchParams:P
   </section>
   {(!schedule||data.meeting==="missing"||Boolean(materialAttention)||Boolean(metrics?.unlinked)||Boolean(metrics?.inconsistent))&&<section className={styles.notice} aria-label="Pontos de atenção"><strong>Pontos de atenção</strong><ul>
    {!schedule&&<li>Cadastre a data e o horário da turma.</li>}{data.meeting==="missing"&&<li>Confira o link de participação.</li>}{Boolean(materialAttention)&&<li>{materialAttention} material(is) com cadastro ou liberação a verificar.</li>}{Boolean(metrics?.unlinked)&&<li>{metrics!.unlinked} inscrição(ões) paga(s) sem conta vinculada.</li>}{Boolean(metrics?.inconsistent)&&<li>{metrics!.inconsistent} pedido(s) marcado(s) como pago sem data válida de pagamento. Confira o Financeiro.</li>}
-  </ul><ManagementLinks/></section>}
+  </ul><ManagementLinks event={event}/></section>}
   <section className={styles.metrics} aria-label="Resumo da turma">
    <Metric title="Inscrições pagas" value={metrics?.paid??"—"} detail="Pagamento confirmado"/>
    <Metric title="Aguardando pagamento" value={metrics?.pending??"—"} detail={metrics?metrics.cancelled+" cancelada(s)":"Consulta indisponível"}/>
@@ -99,7 +99,7 @@ export default async function EncontroOnlineTorre({searchParams}:{searchParams:P
   </section>
   <div className={styles.twoColumns}>
    <section className={styles.panel} aria-labelledby="materiais-title">
-    <header className={styles.panelHeader}><div><h2 id="materiais-title">Materiais do encontro</h2><p>{data.materials===null?"Consulta indisponível":data.materials.length+" materiais cadastrados"}</p></div><Link href="/torre/comercio-v2/produtos" className={css.link}>Gerenciar materiais →</Link></header>
+    <header className={styles.panelHeader}><div><h2 id="materiais-title">Materiais do encontro</h2><p>{data.materials===null?"Consulta indisponível":data.materials.length+" materiais cadastrados"}</p></div><Link href={"/torre/comercio-v2/produtos/novo?editar="+encodeURIComponent(event.catalog.id)+"#materiais-selecionados"} className={css.link}>Gerenciar materiais →</Link></header>
     {data.materials!==null&&<div className={styles.tags}><span className={styles.good}>{availableMaterials} liberado(s) conforme compra</span><span className={styles.neutral}>{scheduledMaterials} programado(s)</span>{Boolean(materialAttention)&&<span className={styles.warn}>{materialAttention} a verificar</span>}</div>}
     {data.materials===null?<p className={css.note}>Não foi possível verificar o vínculo e a programação.</p>:<ul className={styles.materials}>{data.materials.map(m=><li key={m.id}><div><strong>{m.title}</strong><small>{categories[m.category]??m.category} · {m.detail}</small></div><span className={m.status==="ready"?styles.good:m.status==="scheduled"?styles.neutral:styles.warn}>{m.status==="attention"?"Verificar":m.status==="scheduled"&&m.release?civilDate(m.release):m.release?"Liberado desde "+civilDate(m.release):"Após pagamento"}</span></li>)}{!data.materials.length&&<li>Nenhum material cadastrado para esta turma.</li>}</ul>}
     <p className={css.note}>Situação da programação e do cadastro; não comprova download, existência física do arquivo ou acesso individual.</p>
@@ -144,6 +144,6 @@ export default async function EncontroOnlineTorre({searchParams}:{searchParams:P
     <p className={css.note}>Ciência registrada não comprova presença. O convite abre um rascunho de e-mail; nenhum envio ou histórico de convite é criado automaticamente.</p>
    </>}
   </section>
-  <section className={styles.panel}><h2>Gestão da turma</h2><ManagementLinks/></section>
+  <section className={styles.panel}><h2>Gestão da turma</h2><ManagementLinks event={event}/></section>
  </main>;
 }
