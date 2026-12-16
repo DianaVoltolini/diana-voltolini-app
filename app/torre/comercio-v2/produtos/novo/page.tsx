@@ -86,6 +86,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     {q.erro&&<p role="alert" className={css.error}>{messages[q.erro]??"Não foi possível salvar o produto."}</p>}
     {result?.error&&<p role="alert" className={css.error}>Falha ao consultar o produto. Nenhuma alteração foi realizada.</p>}
     {q.editar&&!product&&!result?.error&&<p className={css.error}>Produto não encontrado. Nenhuma alteração foi realizada.</p>}
+    {product?.product_type==="online_event"&&product.sales_product_id&&<EncounterClasses catalogId={product.id} salesId={product.sales_product_id} opened={q.turmaAberta==="1"} error={q.turmaErro==="1"}/>}
     {(!q.editar||product)&&<section className={css.section}>
       {canManageBling && product && <form id="bling-product-form" action={sale?.data ? saveCommerceBlingId : prepareCommerceSale}>
         <input type="hidden" name="id" value={product.id}/>
@@ -177,7 +178,6 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
       </> : product.pricing_mode==="catalog" ? <p className={css.note}>Informe o ID Bling nos campos superiores e clique em Vincular após salvar os preços.</p> : <p className={css.note}>Serviço por proposta individual. O fluxo de proposta deve estar integrado antes da liberação comercial.</p>}
     </section>}
     {product?.product_type==="online_event"&&product.sales_product_id&&<EncounterConfiguration salesId={product.sales_product_id} agendaSaved={q.agendaSalva==="1"} linkSaved={q.linkSalvo==="1"}/>}
-    {product?.product_type==="online_event"&&product.sales_product_id&&<EncounterClasses catalogId={product.id} salesId={product.sales_product_id} opened={q.turmaAberta==="1"} error={q.turmaErro==="1"}/>}
     {history && <section className={css.section}><h2>Histórico de preços</h2>
       {history.error ? <p className={css.error}>Não foi possível consultar o histórico.</p> :
         <ol>{(history.data??[]).map(row=><li key={row.id}>Versão {row.version} · {new Date(row.saved_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · R$ {priceText(row.regular_price_cents)}{row.promotional_price_cents!==null?" · Promoção R$ "+priceText(row.promotional_price_cents):""}</li>)}</ol>}

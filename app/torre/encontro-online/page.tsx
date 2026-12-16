@@ -44,13 +44,14 @@ function Metric({title,value,detail}:{title:string;value:string|number;detail:st
 export default async function EncontroOnlineTorre({searchParams}:{searchParams:Promise<{turma?:string;filtro?:string;pagina?:string}>}){
  const query=await searchParams;
  const result=await loadTowerEvents();
- const event=result?.events.find(e=>e.id===query.turma)??result?.events[0];
+ const event=result?.events.find(e=>e.id===query.turma)??result?.events.find(e=>e.turma?.is_open)??result?.events[0];
  if(!event)return <main className={css.page}><header className={css.header}><div><h1 className={css.title}>Encontro Online</h1><p className={css.subtitle}>Acompanhe suas turmas e inscrições.</p></div></header>
   {result===null?<p role="alert" className={css.error}>Não foi possível consultar o catálogo de encontros. Tente novamente.</p>:<section className={styles.panel}><h2>Nenhuma turma vinculada à venda</h2><p>Cadastre ou vincule um produto do tipo Encontro online na área comercial.</p></section>}
   <ManagementLinks/>
  </main>;
  const data=await loadTowerEventDetails(event);
  const now=new Date();const clock=brasiliaDateTime(now);const schedule=event.schedule;
+ const accessDays=event.turma&&(event.turma.class_number>1||!event.turma.is_open)?event.turma.access_days:event.catalog.access_days;
  const currentFilter=filters.find(([value])=>value===query.filtro)?.[0]??"todos";
  const metrics=data.orders===null?null:summarizeEncounterOrders(data.orders,now);
  const participants=(data.orders??[]).map(order=>({order,state:participantState(order,event,data.confirmations,data.dispatches,data.reviews,now)}));
@@ -70,22 +71,22 @@ export default async function EncontroOnlineTorre({searchParams}:{searchParams:P
  const visible=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
  const hasErrors=data.orders===null||data.confirmations===null||data.dispatches===null||data.reviews===null||data.materials===null||data.meeting==="unknown"||result?.scheduleError;
  return <main className={css.page}>
-  <header className={css.header}><div><h1 className={css.title}>Encontro Online</h1><p className={css.subtitle}>Inscrições, materiais e comunicações de cada turma.</p></div></header>
+  <header className={css.header}><div><h1 className={css.title}>Encontro Online</h1><p className={css.subtitle}>Inscrições, materiais e comunicações de cada turma.</p></div><Link className={css.secondary} href={"/torre/comercio-v2/produtos/novo?editar="+encodeURIComponent(event.catalog.id)+"#turmas"}>Gerenciar turmas</Link></header>
   <form className={styles.selector} method="get">
-   <label htmlFor="turma">Selecione o encontro</label>
+   <label htmlFor="turma">Selecione a turma</label>
    <div><select id="turma" name="turma" defaultValue={event.id}>{result!.events.map(e=><option key={e.id} value={e.id}>{e.schedule?civilDate(e.schedule.event_date)+" — ":""}{e.name}</option>)}</select>
    <button className={css.button} type="submit">Ver turma</button></div>
   </form>
-  {query.turma&&query.turma!==event.id&&<p role="status" className={styles.notice}>Turma não localizada. Exibindo o primeiro encontro disponível.</p>}
+  {query.turma&&query.turma!==event.id&&<p role="status" className={styles.notice}>Turma não localizada. Exibindo uma turma disponível.</p>}
   {hasErrors&&<p role="alert" className={css.error}>Alguns dados não puderam ser consultados. Indicadores indisponíveis são exibidos com “—”; não são considerados zero.</p>}
   {Boolean(result?.missingProducts)&&<p role="alert" className={styles.notice}>Há vínculos comerciais sem produto de venda correspondente. Revise os cadastros.</p>}
   <section className={styles.hero} aria-label="Turma selecionada">
    {schedule&&<div className={styles.calendar}><span>{new Intl.DateTimeFormat("pt-BR",{month:"short",timeZone:"America/Sao_Paulo"}).format(new Date(schedule.event_date+"T12:00:00Z"))}</span><strong>{schedule.event_date.slice(8)}</strong><span>{schedule.event_date.slice(0,4)}</span></div>}
    <div className={styles.heroInfo}><span className={styles.code}>{event.code}</span><h2>{event.name}</h2>
     <p>{schedule?<>{civilDate(schedule.event_date)} · {encounterHours(schedule)} · Horário de Brasília</>:"Data e horário a confirmar"}</p>
-    <div className={styles.tags}><span className={event.active&&event.checkout_enabled?styles.good:styles.neutral}>{event.active&&event.checkout_enabled?"Checkout habilitado no cadastro":"Checkout desabilitado no cadastro"}</span>
+    <div className={styles.tags}><span className={event.active&&event.checkout_enabled?styles.good:styles.neutral}>{event.turma&&!event.turma.is_open?"Inscrições encerradas":event.active&&event.checkout_enabled?"Inscrições abertas no cadastro":"Checkout desabilitado no cadastro"}</span>
     <span className={data.meeting==="configured"?styles.good:styles.warn}>{data.meeting==="configured"?"Link de participação cadastrado":data.meeting==="unknown"?"Link indisponível para consulta":"Link de participação pendente"}</span>
-    <span className={styles.neutral}>{event.catalog.access_days===0?"Acesso sem expiração":event.catalog.access_days!==null?event.catalog.access_days+" dias a partir do encontro":"Prazo conforme pedido"}</span></div>
+    <span className={styles.neutral}>{accessDays===0?"Acesso sem expiração":accessDays!==null?accessDays+" dias a partir do encontro":"Prazo conforme pedido"}</span></div>
    </div>
   </section>
   {(!schedule||data.meeting==="missing"||Boolean(materialAttention)||Boolean(metrics?.unlinked)||Boolean(metrics?.inconsistent))&&<section className={styles.notice} aria-label="Pontos de atenção"><strong>Pontos de atenção</strong><ul>
