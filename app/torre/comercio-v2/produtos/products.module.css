@@ -28,3 +28,35 @@
 @media(max-width:760px){.materialGrid,.editorIdentity{grid-template-columns:1fr}.product{padding:17px}}
 .editorIdentity small{display:block;margin-top:6px}
 .deliveryEditor summary svg{vertical-align:middle;margin-right:4px}
+
+/* Catálogo compacto: um cadastro por linha; as informações de entrega ficam no editor. */
+.catalogSection{container-type:inline-size;min-width:0}
+.filterPanel{display:grid;grid-template-columns:minmax(220px,2fr) minmax(150px,1fr) minmax(170px,1fr) auto;gap:12px;align-items:end;margin-top:22px}
+.filterField{display:grid;gap:7px;font-size:13px;font-weight:700;min-width:0}
+.filterField input,.filterField select{box-sizing:border-box;width:100%;min-width:0;height:44px;background:#fff;color:#102033;border:1px solid #cbd5e1;border-radius:7px;padding:10px 12px;font:inherit;font-weight:400}
+.filterButton{min-height:44px;background:#fff;color:#102033;border:1px solid #cbd5e1;border-radius:7px;padding:9px 14px;cursor:pointer;font:inherit;font-weight:700;white-space:nowrap}
+.filterButton:hover:not(:disabled){background:#f6f3eb}
+.filterButton:disabled{opacity:.55;cursor:default}
+.resultsCount{color:#64748b;font-size:13px;margin:16px 0 14px}
+.catalogList{border:1px solid #e2ded5;border-radius:10px;overflow:hidden}
+.catalogColumns,.catalogRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.28fr) minmax(122px,.32fr) 22px;gap:20px;align-items:center;padding:12px 20px}
+.catalogColumns{background:#faf8f3;color:#64748b;font-size:12px;font-weight:700;border-bottom:1px solid #e2ded5}
+.catalogRows{list-style:none;margin:0;padding:0}
+.catalogRows>li+li{border-top:1px solid #e8e5df}
+.catalogRow{min-height:62px;color:#102033;text-decoration:none;background:white;transition:background-color .12s ease}
+.catalogRow:hover{background:#faf8f3}
+.catalogRow:focus-visible{outline:2px solid #a47b24;outline-offset:-2px}
+.catalogIdentity{min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.catalogIdentity strong{font-size:15px;line-height:1.4;font-weight:750}
+.catalogIdentity small{font-size:12px;color:#64748b;line-height:1.4;overflow-wrap:anywhere}
+.catalogType,.catalogState{font-size:13px;color:#536372}
+.catalogState[data-state="enabled"]{color:#216344;font-weight:700}
+.catalogState[data-state="proposal"]{color:#786022}
+.catalogArrow{justify-self:end;font-size:25px;color:#867343;line-height:1}
+.empty{border:1px solid #e2ded5;border-radius:10px;padding:24px;color:#536372;text-align:center}
+.pagination{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:18px;color:#536372;font-size:13px;flex-wrap:wrap}
+@media(max-width:1000px){.filterPanel{grid-template-columns:repeat(2,minmax(0,1fr))}.filterField:first-child{grid-column:1/-1}.filterButton{justify-self:start}.catalogColumns,.catalogRow{gap:13px;padding-left:14px;padding-right:14px}}
+@media(max-width:650px){.filterPanel{grid-template-columns:1fr}.filterField:first-child{grid-column:auto}.filterButton{justify-self:stretch}.catalogColumns{display:none}.catalogRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 20px;grid-template-areas:"name name arrow" "type state arrow";gap:7px 12px;min-height:0;padding:13px 12px}.catalogIdentity{grid-area:name}.catalogType{grid-area:type}.catalogState{grid-area:state}.catalogArrow{grid-area:arrow}.pagination{justify-content:center}}
+
+@container (max-width:740px){.filterPanel{grid-template-columns:repeat(2,minmax(0,1fr))}.filterField:first-child{grid-column:1/-1}.filterButton{justify-self:start}.catalogColumns,.catalogRow{gap:13px;padding-left:14px;padding-right:14px}}
+@container (max-width:480px){.filterPanel{grid-template-columns:1fr}.filterField:first-child{grid-column:auto}.filterButton{justify-self:stretch}.catalogColumns{display:none}.catalogRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 20px;grid-template-areas:"name name arrow" "type state arrow";gap:7px 12px;min-height:0;padding:13px 12px}.catalogIdentity{grid-area:name}.catalogType{grid-area:type}.catalogState{grid-area:state}.catalogArrow{grid-area:arrow}.pagination{justify-content:center}}
