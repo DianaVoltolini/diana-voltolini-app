@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const route="app/torre/comercio-v2/produtos/";
-const edit=read(route+"novo/page.tsx"),list=read(route+"page.tsx"),delivery=read(route+"materiais/page.tsx"),cards=read(route+"material-card.tsx");
+const edit=read(route+"novo/page.tsx"),list=read(route+"page.tsx"),delivery=read(route+"materiais/page.tsx"),cards=read(route+"material-card.tsx"),config=read(route+"encounter-configuration.tsx");
 test("Código Produto Bling e ID aparecem antes da descrição; operações comerciais continuam explícitas",()=>{
   assert.ok(edit.indexOf("Código Produto Bling")<edit.indexOf('name="description"'));
   assert.ok(edit.indexOf("ID do produto no Bling")<edit.indexOf('name="description"'));
@@ -12,10 +12,10 @@ test("Código Produto Bling e ID aparecem antes da descrição; operações come
   assert.match(edit,/action=\{setCommerceCheckout\}/);
   assert.doesNotMatch(edit,/Código interno/);
 });
-test("listagem e editor mostram materiais elegíveis e programados inclusive os sem liberação",()=>{
-  assert.match(list,/new Set\(\[\.\.\.eligible\.map/);
+test("materiais elegíveis e programados aparecem no cadastro, não na lista compacta",()=>{
+  assert.doesNotMatch(list,/MaterialCard|commerce_v2_product_materials|commerce_v2_materials|commerce_v2_material_product_eligibility/);
   assert.match(edit,/new Set\(\[\.\.\.linkedIds,\.\.\.scheduleByMaterial.keys/);
-  for(const page of [list,edit]){assert.match(page,/MaterialCard/);assert.match(page,/editarMaterial=/);assert.match(page,/Pencil/)}
+  assert.match(edit,/MaterialCard/);assert.match(edit,/editarMaterial=/);assert.match(edit,/Pencil/);
   assert.match(cards,/Após confirmação do pagamento/);
   assert.match(cards,/release_date.split\("-"\).reverse\(\).join\("\/"\)/);
   assert.match(cards,/Sem data de liberação definida/);
@@ -32,6 +32,8 @@ test("editor da liberação abre o material correto e mantém modo/data existent
 test("a melhoria visual não cria turmas ou produtos comerciais adicionais",()=>{
  assert.doesNotMatch(list,/novo\?turma=1|encontro-online\/turmas/);
  assert.doesNotMatch(edit,/Cadastrar turma|turma===/);
- assert.match(list,/action=\{saveEncounterSchedule\}/);
- assert.match(list,/action=\{saveEncounterAccessLink\}/);
+ assert.match(config,/action=\{saveEncounterSchedule\}/);
+ assert.match(edit,/EncounterConfiguration/);
+ assert.match(config,/action=\{saveEncounterAccessLink\}/);
+ assert.doesNotMatch(list,/saveEncounterSchedule|saveEncounterAccessLink/);
 });
