@@ -97,17 +97,18 @@ test("consultas reais simuladas: seleção por turma, totais completos, falha n�
   commerce_v2_product_materials:[],commerce_v2_material_product_eligibility:[],commerce_v2_materials:[],encounter_materials:[],
   encounter_access_links:[{product_id:"p1",url:"https://meet.google.com/abc-defg-hij"}]
  };
- let failTable="";
+ let failTable="",classes=[];
  const db={from(table){assert.equal(authorized,true);let rows=tables[table]??[];const chain={
   select(fields,opts){if(table!=="encounter_access_links")assert.equal(opts.count,"exact");return chain},
   eq(key,value){rows=rows.filter(row=>row[key]===value);return chain},
+  is(key,value){rows=rows.filter(row=>(row[key]??null)===value);return chain},
   not(key,op,value){rows=rows.filter(row=>row[key]!==value);return chain},
   in(key,values){rows=rows.filter(row=>values.includes(row[key]));return chain},
   order(){return chain},
   range(from,to){return Promise.resolve(table===failTable?{data:null,count:null,error:{message:"offline"}}:{data:rows.slice(from,to+1),count:rows.length,error:null})},
   maybeSingle(){return Promise.resolve({data:rows[0]??null,error:null})}
  };return chain}};
- const mod=load("lib/encounters/tower-data.ts",name=>name==="server-only"?{}:name==="./access"?access:name==="./classes"?{listEncounterClasses:async()=>[],usesLegacyConfiguration:t=>!t||t.class_number===1&&t.is_open}:name.includes("encounter-link")?parse:name.includes("require-admin")?{requireAdmin:async()=>{authorized=true}}:{getSupabaseAdmin:()=>db});
+ const mod=load("lib/encounters/tower-data.ts",name=>name==="server-only"?{}:name==="./access"?access:name==="./classes"?{listEncounterClasses:async()=>classes,usesLegacyConfiguration:t=>!t||t.class_number===1&&t.is_open}:name.includes("encounter-link")?parse:name.includes("require-admin")?{requireAdmin:async()=>{authorized=true}}:{getSupabaseAdmin:()=>db});
  const result=await mod.loadTowerEvents();
  assert.equal(result.events.length,2);
  const selected=result.events.find(e=>e.id==="p1");
@@ -119,4 +120,19 @@ test("consultas reais simuladas: seleção por turma, totais completos, falha n�
  failTable="encounter_reminder_dispatches";
  const failed=await mod.loadTowerEventDetails(selected);
  assert.equal(failed.dispatches,null);assert.equal(failed.orders.length,1);
+ // Mesmo código de venda, duas turmas e pedidos distintos.
+ failTable="";
+ const first={id:"first",product_id:"p1",class_number:1,is_open:false,...schedule,access_days:90,delivery_active:true};
+ const second={...first,id:"second",class_number:2,is_open:true,event_date:"2027-02-25"};
+ classes=[first,second];
+ tables.orders.push({...order,id:"second-order",encounter_class_id:"second",amount_cents:29700});
+ const grouped=await mod.loadTowerEvents();
+ const oldEvent=grouped.events.find(e=>e.id==="p1"),newEvent=grouped.events.find(e=>e.id==="second");
+ assert.equal(oldEvent.code,newEvent.code);
+ assert.equal(oldEvent.checkout_enabled,false);assert.equal(newEvent.checkout_enabled,true);
+ const oldDetails=await mod.loadTowerEventDetails(oldEvent),newDetails=await mod.loadTowerEventDetails(newEvent);
+ assert.equal(oldDetails.orders.map(o=>o.id).join(","),"order1");
+ assert.equal(newDetails.orders.map(o=>o.id).join(","),"second-order");
+ assert.equal(oldDetails.reviews.length,1);assert.equal(newDetails.reviews.length,0);
+ assert.equal(oldEvent.schedule.event_date,"2027-01-21");assert.equal(newEvent.schedule.event_date,"2027-02-25");
 });
