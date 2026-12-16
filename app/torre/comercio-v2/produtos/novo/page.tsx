@@ -10,10 +10,16 @@ import MoneyInput from "./MoneyInput";
 import MaterialCard,{Pencil} from "../material-card";
 import styles from "../products.module.css";
 import EncounterClasses from "../turmas/EncounterClasses";
+import EncounterConfiguration from "../encounter-configuration";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
 const messages: Record<string,string> = {
+  agenda_encontro:"Informe data e horários válidos (término após o início).",
+  salvar_agenda_encontro:"Não foi possível salvar a agenda.",
+  link_encontro:"Informe um link válido do Google Meet ou Google Agenda.",
+  salvar_link_encontro:"Não foi possível salvar o link do encontro.",
+  turma_configuracao:"A programação anterior já está preservada. Consulte as turmas do encontro.",
   prazo_acesso: "Informe um prazo inteiro entre 0 e 36500 dias.",
   validacao: "Verifique os campos obrigatórios e o tamanho dos textos.",
   url: "O link da página deve usar HTTPS. Verifique o endereço informado.",
@@ -41,11 +47,11 @@ const messages: Record<string,string> = {
   bling_salvar: "Não foi possível atualizar o vínculo Bling. Confira o cadastro comercial.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
-export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string;turmaAberta?:string;turmaErro?:string}>}){
+export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string;turmaAberta?:string;turmaErro?:string;agendaSalva?:string;linkSalvo?:string}>}){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
-    .select("id,code,name,product_type,description,delivery_description,sales_page_url,pricing_mode,sales_product_id,access_days")
+    .select("id,code,name,product_type,description,delivery_description,sales_page_url,pricing_mode,sales_product_id,access_days,student_delivery_active")
     .eq("id",q.editar).maybeSingle():null;
   const product=result?.data;
   const sale = product?.sales_product_id ? await db.from("products").select("code,active,checkout_enabled,bling_product_id").eq("id",product.sales_product_id).maybeSingle() : null;
@@ -74,9 +80,9 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
 
   return <main className={css.page}>
     <header className={css.header}><div><p className={css.eyebrow}>TORRE · ÁREA COMERCIAL · PRODUTOS</p>
-      <h1 className={css.title}>{product?"Editar produto":"Cadastrar Produto"}</h1>
-      <p className={css.subtitle}>Organize os dados do produto e escolha os arquivos da Biblioteca que fazem parte dele.</p>
-    </div><div>{product?.product_type==="online_event"&&product.sales_product_id&&<Link className={css.secondary} href="#turmas">Turmas do encontro</Link>} <Link className={css.secondary} href="/torre/comercio-v2/produtos">Voltar aos produtos</Link></div></header>
+      <h1 className={css.title}>{product?product.name:"Cadastrar Produto"}</h1>
+      <p className={css.subtitle}>{product?"Cadastro do produto":"Organize os dados do produto e escolha os arquivos da Biblioteca que fazem parte dele."}</p>
+    </div><div>{product?.product_type==="online_event"&&product.sales_product_id&&<><Link className={css.secondary} href="#links-encontros">Agenda e link</Link> <Link className={css.secondary} href="#turmas">Turmas do encontro</Link></>} <Link className={css.secondary} href="/torre/comercio-v2/produtos">Voltar aos produtos</Link></div></header>
     {q.erro&&<p role="alert" className={css.error}>{messages[q.erro]??"Não foi possível salvar o produto."}</p>}
     {result?.error&&<p role="alert" className={css.error}>Falha ao consultar o produto. Nenhuma alteração foi realizada.</p>}
     {q.editar&&!product&&!result?.error&&<p className={css.error}>Produto não encontrado. Nenhuma alteração foi realizada.</p>}
@@ -128,7 +134,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         </> : <p role="alert" className={css.error}>Não foi possível consultar uma oferta única. Os preços permanecerão inalterados.</p>}
         </PricingModeFields>
         {product && acceptsMaterials && <section id="materiais-selecionados">
-          <div className={styles.productHeader}><h2>Materiais selecionados ({selectedIds.size})</h2><Link className={css.secondary} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}`}>Configurar entregas</Link></div>
+          <div className={styles.productHeader}><div><h2>Materiais selecionados ({selectedIds.size})</h2><p className={css.note}>Entrega {product.student_delivery_active?"ativa":"desativada"}</p></div><Link className={css.secondary} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}`}>Configurar entregas</Link></div>
           {catalog?.error || links?.error || schedules?.error ? <p className={css.error}>Não foi possível consultar todos os materiais.</p> :
           selectedIds.size ? <div className={styles.materialGrid}>{[...selectedIds].map(id=><MaterialCard key={id} material={materialsById.get(id)} schedule={scheduleByMaterial.get(id)}>
             <Link className={css.actionIcon} href={`/torre/comercio-v2/produtos/materiais?produto=${product.id}&editarMaterial=${id}#material-${id}`} title="Editar liberação" aria-label={`Editar liberação de ${materialsById.get(id)?.title??"material"}`}><Pencil/></Link>
@@ -170,10 +176,12 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         </form>}
       </> : product.pricing_mode==="catalog" ? <p className={css.note}>Informe o ID Bling nos campos superiores e clique em Vincular após salvar os preços.</p> : <p className={css.note}>Serviço por proposta individual. O fluxo de proposta deve estar integrado antes da liberação comercial.</p>}
     </section>}
+    {product?.product_type==="online_event"&&product.sales_product_id&&<EncounterConfiguration salesId={product.sales_product_id} agendaSaved={q.agendaSalva==="1"} linkSaved={q.linkSalvo==="1"}/>}
     {product?.product_type==="online_event"&&product.sales_product_id&&<EncounterClasses catalogId={product.id} salesId={product.sales_product_id} opened={q.turmaAberta==="1"} error={q.turmaErro==="1"}/>}
     {history && <section className={css.section}><h2>Histórico de preços</h2>
       {history.error ? <p className={css.error}>Não foi possível consultar o histórico.</p> :
         <ol>{(history.data??[]).map(row=><li key={row.id}>Versão {row.version} · {new Date(row.saved_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · R$ {priceText(row.regular_price_cents)}{row.promotional_price_cents!==null?" · Promoção R$ "+priceText(row.promotional_price_cents):""}</li>)}</ol>}
     </section>}
+    {product&&<div className={css.actions}><Link className={css.secondary} href={"/torre/comercio-v2/produtos/excluir?produto="+encodeURIComponent(product.id)}>Excluir cadastro</Link></div>}
   </main>;
 }
