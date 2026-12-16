@@ -25,6 +25,7 @@ on:
       - "app/torre/encontro-online/**"
       - "tests/torre-encounter-overview.test.mjs"
       - "tests/torre-products-material-cards.test.mjs"
+      - "tests/torre-product-catalog.test.mjs"
       - "tests/commerce-v2-product-integrated-editor.test.mjs"
       - "tests/torre-five-products-navigation.test.mjs"
       - "supabase/migrations/20261215_encounter_schedules.sql"
@@ -82,7 +83,7 @@ jobs:
       - run: node --test tests/customer-material-library.test.mjs tests/customer-material-preview-access.test.mjs
       - run: node --test tests/fiscal-analysis-sidebar-purchase-link.test.mjs
       - run: node --test tests/commerce-v2-student-materials.test.mjs
-      - run: node --test tests/commerce-v2-material-eligibility.test.mjs tests/torre-products-material-cards.test.mjs tests/commerce-v2-product-integrated-editor.test.mjs
+      - run: node --test tests/commerce-v2-material-eligibility.test.mjs tests/torre-products-material-cards.test.mjs tests/commerce-v2-product-integrated-editor.test.mjs tests/torre-product-catalog.test.mjs
       - run: node --test tests/commerce-v2-material-library-categories.test.mjs
       - run: node --test tests/ebook-civil-expiry.test.mjs tests/encounter-schedule-access.test.mjs
       - run: node --test tests/commerce-v2-customer-delivery.test.mjs tests/encounter-classes.test.mjs

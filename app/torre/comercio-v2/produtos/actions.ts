@@ -3,6 +3,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import {listEncounterClasses} from "@/lib/encounters/classes";
 import {validEncounterSchedule} from "@/lib/encounters/access";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
@@ -259,45 +260,48 @@ export async function deleteCommerceV2Product(form: FormData) {
   redirect(route + "?excluido=1");
 }
 
+function encounterConfigurationDestination(catalogId:string,params:Record<string,string>):never{
+  redirect(route+"/novo?"+new URLSearchParams({editar:catalogId,...params}).toString()+"#links-encontros");
+}
+async function editableEncounterProduct(id:string,error:string){
+  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))redirect(route+"?erro="+error);
+  const db=getSupabaseAdmin();
+  const {data:product,error:lookupError}=await db.from("commerce_v2_products").select("id").eq("sales_product_id",id).eq("product_type","online_event").maybeSingle();
+  if(lookupError||!product)redirect(route+"?erro="+error);
+  let classes;
+  try{classes=await listEncounterClasses([id]);}catch{encounterConfigurationDestination(product.id,{erro:error});}
+  if(classes?.some(t=>t.class_number>1))encounterConfigurationDestination(product.id,{erro:"turma_configuracao"});
+  return {db,product};
+}
 export async function saveEncounterSchedule(form:FormData){
   await requireAdmin();
   const id=read(form,"product_id",36);
+  const {db,product}=await editableEncounterProduct(id,"salvar_agenda_encontro");
   const schedule={event_date:read(form,"event_date",10),starts_at:read(form,"starts_at",5),ends_at:read(form,"ends_at",5)};
-  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)||!validEncounterSchedule(schedule))
-    redirect(route+"?erro=agenda_encontro#links-encontros");
-  const db=getSupabaseAdmin();
-  const {data:product,error:lookupError}=await db.from("commerce_v2_products").select("id")
-    .eq("sales_product_id",id).eq("product_type","online_event").maybeSingle();
-  if(lookupError||!product)redirect(route+"?erro=salvar_agenda_encontro#links-encontros");
+  if(!validEncounterSchedule(schedule))encounterConfigurationDestination(product.id,{erro:"agenda_encontro"});
   const {error}=await db.from("encounter_schedules").upsert({product_id:id,...schedule},{onConflict:"product_id"});
-  if(error)redirect(route+"?erro=salvar_agenda_encontro#links-encontros");
+  if(error)encounterConfigurationDestination(product.id,{erro:"salvar_agenda_encontro"});
   revalidatePath(route);
+  revalidatePath(route+"/novo");
   revalidatePath("/painel","layout");
-  redirect(route+"?agendaSalva=1#links-encontros");
+  encounterConfigurationDestination(product.id,{agendaSalva:"1"});
 }
 
-export async function saveEncounterAccessLink(form: FormData) {
+export async function saveEncounterAccessLink(form:FormData){
   await requireAdmin();
-  const id = read(form, "product_id", 36);
-  const rawUrl = read(form, "encounter_url", 500);
-  const link = parseEncounterLink(rawUrl);
-  if (!/^[a-f0-9-]{36}$/i.test(id) || (rawUrl && !link)) {
-    redirect(route + "?erro=link_encontro#links-encontros");
-  }
-
-  const db = getSupabaseAdmin();
-  const { data: product, error: lookupError } = await db.from("commerce_v2_products")
-    .select("id").eq("sales_product_id", id).eq("product_type","online_event").maybeSingle();
-  if (lookupError || !product) redirect(route + "?erro=salvar_link_encontro#links-encontros");
-
-  const { error } = link
-    ? await db.from("encounter_access_links").upsert({ product_id: id, url: link.href })
-    : await db.from("encounter_access_links").delete().eq("product_id", id);
-  if (error) redirect(route + "?erro=salvar_link_encontro#links-encontros");
-
+  const id=read(form,"product_id",36);
+  const {db,product}=await editableEncounterProduct(id,"salvar_link_encontro");
+  const rawUrl=read(form,"encounter_url",500);
+  const link=parseEncounterLink(rawUrl);
+  if(rawUrl&&!link)encounterConfigurationDestination(product.id,{erro:"link_encontro"});
+  const {error}=link
+    ?await db.from("encounter_access_links").upsert({product_id:id,url:link.href})
+    :await db.from("encounter_access_links").delete().eq("product_id",id);
+  if(error)encounterConfigurationDestination(product.id,{erro:"salvar_link_encontro"});
   revalidatePath(route);
+  revalidatePath(route+"/novo");
   revalidatePath("/painel/encontro-online");
-  redirect(route + "?linkSalvo=1#links-encontros");
+  encounterConfigurationDestination(product.id,{linkSalvo:"1"});
 }
 
 export async function saveProductMaterial(form: FormData) {
