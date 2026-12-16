@@ -5,7 +5,7 @@ import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {loadAdminProducts} from "@/lib/torre/admin-data";
 import {getFiscalAccess} from "@/lib/fiscal/subscription-access";
 import {purchasedEncounterAccess} from "@/lib/encounters/access";
-import {getEncounterSchedules} from "@/lib/encounters/schedules";
+import {getOrderEncounterSchedules} from "@/lib/encounters/classes";
 import {purchasedAccess} from "@/lib/ebooks/access";
 import {getStudentMaterialsForOrder} from "@/lib/commerce-v2/student-delivery";
 import styles from "../../painel.module.css";
@@ -69,9 +69,9 @@ export default async function Page({params}:{params:Promise<{id:string}>}){
  await collect(digitalCatalog,[...new Set(paid.map(o=>o.product_id))],(ids,from,to)=>db.from("commerce_v2_products").select("id,sales_product_id,product_type").in("sales_product_id",ids).order("id").range(from,to));
  const digitalIds=new Set(digitalCatalog.rows.filter(p=>p.product_type==="ebook"||p.product_type==="online_event").map(p=>p.sales_product_id));
  const encounterIds=new Set(digitalCatalog.rows.filter(p=>p.product_type==="online_event").map(p=>p.sales_product_id));
- const agendas=await getEncounterSchedules(products.filter(p=>encounterIds.has(p.id))).then(value=>({value,error:false})).catch(()=>({value:new Map(),error:true}));
+ const agendas=await getOrderEncounterSchedules(paid.filter(o=>encounterIds.has(o.product_id)),products.filter(p=>encounterIds.has(p.id))).then(({schedules})=>({value:schedules,error:false})).catch(()=>({value:new Map(),error:true}));
  const accessRows:HistoryRow[]=paid.filter(o=>digitalIds.has(o.product_id)).map(o=>{
- const schedule=agendas.value.get(o.product_id);
+ const schedule=agendas.value.get(o.id);
  const right=encounterIds.has(o.product_id)?purchasedEncounterAccess(o,schedule):purchasedAccess(o);
  return {id:o.id,product:names.get(o.product_id)||"Produto não identificado",status:!profile.data?"Sem conta vinculada":!o.paid_at?"Pagamento sem data":encounterIds.has(o.product_id)&&!schedule?"Agenda não confirmada":right.active?"Prazo vigente":"Prazo encerrado",until:right.until?.toISOString()??(right.active?"Sem expiração":null)};
  });

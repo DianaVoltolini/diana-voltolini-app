@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getEbookPurchaseAccess, ENCOUNTER_PRODUCT_CODE } from "@/lib/ebooks/purchase-access";
 import { purchasedEncounterAccess } from "@/lib/encounters/access";
-import {getEncounterSchedule} from "@/lib/encounters/schedules";
+import {getOrderEncounterSchedules} from "@/lib/encounters/classes";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 
@@ -45,13 +45,13 @@ export async function GET(request: NextRequest) {
         .select("id").eq("code", ENCOUNTER_PRODUCT_CODE).maybeSingle();
       if (encounterError || !encounter) return denied(403);
       const {data: encounterOrders,error: encounterOrdersError} = await admin.from("orders")
-        .select("paid_at,created_at,access_days").eq("user_id",userId)
+        .select("id,product_id,paid_at,created_at,access_days").eq("user_id",userId)
         .eq("product_id",encounter.id).eq("status","paid").not("paid_at","is",null)
         .order("paid_at",{ascending:false}).limit(100);
       if (encounterOrdersError) throw encounterOrdersError;
       if (!(encounterOrders??[]).length) return denied(403);
-      const schedule=await getEncounterSchedule(encounter.id);
-      if (!(encounterOrders??[]).some(order=>purchasedEncounterAccess(order,schedule).active)) return NextResponse.json(
+      const {schedules,classes}=await getOrderEncounterSchedules(encounterOrders??[],[{id:encounter.id,code:ENCOUNTER_PRODUCT_CODE}]);
+      if (!(encounterOrders??[]).some(order=>(classes.get(order.id)?.class_number??1)===1&&purchasedEncounterAccess(order,schedules.get(order.id)).active)) return NextResponse.json(
         {error:"O período de acesso ao e-book incluído no encontro foi encerrado."},
         {status:403,headers:{"Cache-Control":"no-store"}}
       );

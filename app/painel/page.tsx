@@ -7,7 +7,7 @@ import { fiscalDate, getFiscalAccess, shiftFiscalDate } from "@/lib/fiscal/subsc
 import { purchasedAccess, ebookAccessDateLabel, bestPurchasedOrder } from "@/lib/ebooks/access";
 import { EBOOK_PRODUCT_CODE, getEbookPurchaseAccess } from "@/lib/ebooks/purchase-access";
 import {purchasedEncounterAccess,encounterDetailHref,encounterHours} from "@/lib/encounters/access";
-import {getEncounterSchedules} from "@/lib/encounters/schedules";
+import {getOrderEncounterSchedules} from "@/lib/encounters/classes";
 import { getStudentMaterialsForOrder } from "@/lib/commerce-v2/student-delivery";
 import styles from "./dashboard.module.css";
 import CustomerReviewSection from "./avaliacoes/review-section";
@@ -168,10 +168,10 @@ export default async function PainelPage({searchParams}:{searchParams:Promise<{a
         .not("paid_at","is",null).in("product_id",eventIds).limit(100),
     ]);
     if(eventError||eventOrdersError)throw eventError??eventOrdersError;
-    const schedules=await getEncounterSchedules(events??[]);
+    const {schedules}=await getOrderEncounterSchedules(eventOrders??[],events??[]);
     for(const order of eventOrders??[]){
       const event=events?.find(p=>p.id===order.product_id);
-      const schedule=schedules.get(order.product_id);
+      const schedule=schedules.get(order.id);
       if(!event||schedule&&!purchasedEncounterAccess(order,schedule).active)continue;
       cards.push({id:order.id,category: "encounter",title:event.name,
         status:schedule?"Inscrição confirmada":"Data a confirmar",

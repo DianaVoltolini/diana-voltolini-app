@@ -9,6 +9,7 @@ import PricingModeFields from "./PricingModeFields";
 import MoneyInput from "./MoneyInput";
 import MaterialCard,{Pencil} from "../material-card";
 import styles from "../products.module.css";
+import EncounterClasses from "../turmas/EncounterClasses";
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Cadastrar Produto | Área Comercial"};
 const types: Record<string, string> = { ebook: "E-book", online_event: "Encontro online", course: "Curso", service: "Serviço", other: "Outro" };
@@ -40,7 +41,7 @@ const messages: Record<string,string> = {
   bling_salvar: "Não foi possível atualizar o vínculo Bling. Confira o cadastro comercial.",
   duplicado: "Já existe um produto cadastrado com esse código.",
 };
-export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string}>}){
+export default async function ProductEditor({searchParams}:{searchParams:Promise<{editar?:string;erro?:string;novo?:string;materiais?:string;comercial?:string;bling?:string;checkout?:string;turmaAberta?:string;turmaErro?:string}>}){
   await requireAdmin();
   const q=await searchParams,db=getSupabaseAdmin();
   const result=q.editar?await db.from("commerce_v2_products")
@@ -75,7 +76,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
     <header className={css.header}><div><p className={css.eyebrow}>TORRE · ÁREA COMERCIAL · PRODUTOS</p>
       <h1 className={css.title}>{product?"Editar produto":"Cadastrar Produto"}</h1>
       <p className={css.subtitle}>Organize os dados do produto e escolha os arquivos da Biblioteca que fazem parte dele.</p>
-    </div><Link className={css.secondary} href="/torre/comercio-v2/produtos">Voltar aos produtos</Link></header>
+    </div><div>{product?.product_type==="online_event"&&product.sales_product_id&&<Link className={css.secondary} href="#turmas">Turmas do encontro</Link>} <Link className={css.secondary} href="/torre/comercio-v2/produtos">Voltar aos produtos</Link></div></header>
     {q.erro&&<p role="alert" className={css.error}>{messages[q.erro]??"Não foi possível salvar o produto."}</p>}
     {result?.error&&<p role="alert" className={css.error}>Falha ao consultar o produto. Nenhuma alteração foi realizada.</p>}
     {q.editar&&!product&&!result?.error&&<p className={css.error}>Produto não encontrado. Nenhuma alteração foi realizada.</p>}
@@ -158,7 +159,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
       {sale?.error ? <p className={css.error}>Não foi possível consultar a integração comercial.</p> : sale?.data ? <>
         <p>Cadastro comercial: {sale.data.code}</p>
         <p>Checkout: {sale.data.active && sale.data.checkout_enabled && sale.data.bling_product_id ? "Habilitado" : "Ainda não liberado"}</p>
-        <p className={css.note}>O preço vigente vem da oferta deste produto.</p>
+        <p className={css.note}>{product.product_type==="online_event"?"Nas novas turmas, preço e datas são definidos na abertura da turma.":"O preço vigente vem da oferta deste produto."}</p>
         <a className={css.secondary} href={"https://dianavoltolini.com.br/checkout/"+encodeURIComponent(sale.data.code)} target="_blank" rel="noopener noreferrer">Abrir checkout</a>
         {product.pricing_mode==="catalog" && <form action={setCommerceCheckout} className={css.form}>
           <input type="hidden" name="id" value={product.id}/>
@@ -169,6 +170,7 @@ export default async function ProductEditor({searchParams}:{searchParams:Promise
         </form>}
       </> : product.pricing_mode==="catalog" ? <p className={css.note}>Informe o ID Bling nos campos superiores e clique em Vincular após salvar os preços.</p> : <p className={css.note}>Serviço por proposta individual. O fluxo de proposta deve estar integrado antes da liberação comercial.</p>}
     </section>}
+    {product?.product_type==="online_event"&&product.sales_product_id&&<EncounterClasses catalogId={product.id} salesId={product.sales_product_id} opened={q.turmaAberta==="1"} error={q.turmaErro==="1"}/>}
     {history && <section className={css.section}><h2>Histórico de preços</h2>
       {history.error ? <p className={css.error}>Não foi possível consultar o histórico.</p> :
         <ol>{(history.data??[]).map(row=><li key={row.id}>Versão {row.version} · {new Date(row.saved_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"})} · R$ {priceText(row.regular_price_cents)}{row.promotional_price_cents!==null?" · Promoção R$ "+priceText(row.promotional_price_cents):""}</li>)}</ol>}

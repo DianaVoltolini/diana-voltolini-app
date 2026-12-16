@@ -10,7 +10,7 @@ function load(path,require=()=>{throw Error("unexpected import")}){
 const ebook=load("lib/ebooks/access.ts");
 const access=load("lib/encounters/access.ts",()=>ebook);
 const parse=load("lib/commerce-v2/encounter-link.ts");
-const tower=load("lib/encounters/tower-data.ts",name=>name==="server-only"?{}:name==="./access"?access:name.includes("encounter-link")?parse:{});
+const tower=load("lib/encounters/tower-data.ts",name=>name==="server-only"?{}:name==="./access"?access:name==="./classes"?{listEncounterClasses:async()=>[],usesLegacyConfiguration:t=>!t||t.class_number===1&&t.is_open}:name.includes("encounter-link")?parse:{});
 const schedule={event_date:"2027-01-21",starts_at:"19:30:00",ends_at:"21:00:00"};
 const event={id:"p1",code:"ENC-RT-2027-001",name:"Primeira turma",schedule,catalog:{id:"catalog1"}};
 const order={id:"order1",product_id:"p1",user_id:"user1",customer_email:"teste@example.com",status:"paid",currency:"BRL",amount_cents:9700,paid_at:"2026-12-01T15:00:00Z",created_at:"2026-12-01T14:00:00Z",access_days:90};
@@ -75,7 +75,7 @@ test("materiais exigem arquivo cadastrado, autorização, vínculo ativo e data"
 test("admin autenticado, consulta restrita à turma, sem escrita, envio ou publicação automática",()=>{
  const source=read("lib/encounters/tower-data.ts");const page=read("app/torre/encontro-online/page.tsx");
  assert.equal((source.match(/await requireAdmin\(\)/g)??[]).length,2);
- assert.match(source,/\.eq\("product_id",event\.id\)/);
+ assert.match(source,/\.eq\("product_id",saleId\)/);
  assert.match(source,/\.eq\("product_id",event\.catalog\.id\)/);
  assert.match(source,/\.in\("order_id",ids\)/);
  assert.doesNotMatch(source,/\.insert\(|\.upsert\(|\.update\(|\.delete\(|sendMail/);
@@ -107,7 +107,7 @@ test("consultas reais simuladas: seleção por turma, totais completos, falha n�
   range(from,to){return Promise.resolve(table===failTable?{data:null,count:null,error:{message:"offline"}}:{data:rows.slice(from,to+1),count:rows.length,error:null})},
   maybeSingle(){return Promise.resolve({data:rows[0]??null,error:null})}
  };return chain}};
- const mod=load("lib/encounters/tower-data.ts",name=>name==="server-only"?{}:name==="./access"?access:name.includes("encounter-link")?parse:name.includes("require-admin")?{requireAdmin:async()=>{authorized=true}}:{getSupabaseAdmin:()=>db});
+ const mod=load("lib/encounters/tower-data.ts",name=>name==="server-only"?{}:name==="./access"?access:name==="./classes"?{listEncounterClasses:async()=>[],usesLegacyConfiguration:t=>!t||t.class_number===1&&t.is_open}:name.includes("encounter-link")?parse:name.includes("require-admin")?{requireAdmin:async()=>{authorized=true}}:{getSupabaseAdmin:()=>db});
  const result=await mod.loadTowerEvents();
  assert.equal(result.events.length,2);
  const selected=result.events.find(e=>e.id==="p1");

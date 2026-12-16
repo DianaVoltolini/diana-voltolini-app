@@ -6,7 +6,7 @@ import {getSupabaseAdmin} from "@/lib/supabase/admin";
 import {getFiscalAccess} from "@/lib/fiscal/subscription-access";
 import {purchasedAccess,ebookAccessDateLabel} from "@/lib/ebooks/access";
 import {purchasedEncounterAccess,encounterDetailHref} from "@/lib/encounters/access";
-import {getEncounterSchedules} from "@/lib/encounters/schedules";
+import {getOrderEncounterSchedules} from "@/lib/encounters/classes";
 import styles from "./purchases.module.css";
 export const metadata:Metadata={title:"Minhas Compras | Diana Voltolini",robots:{index:false,follow:false}};
 export const dynamic="force-dynamic";
@@ -26,7 +26,7 @@ export default async function Purchases(){const client=await createClient();cons
   return {name:p.name,reference:o.id.slice(0,8),desc:active?(until?"Acesso até "+ebookAccessDateLabel(until)+".":"Acesso sem expiração."):"O período de acesso ao material foi encerrado.",status:active?"Disponível":"Acesso encerrado",href:active?"/painel/ebooks#"+(p.code==="EBOOK-IBSCBS-001"?"ibs-cbs-na-pratica":"ebook-"+p.id):null,cta:"Acessar e-book"};
  }));
  const encounters=new Map((products??[]).filter(p=>encounterIds.includes(p.id)).map(p=>[p.id,p]));
- const schedules=await getEncounterSchedules([...encounters.values()]);
+ const {schedules}=await getOrderEncounterSchedules((orders??[]).filter(o=>encounters.has(o.product_id)),[...encounters.values()]);
  const analysisLabel:Record<string,string>={paid:"Pagamento confirmado",in_progress:"Em análise",awaiting_client:"Aguardando informações",completed:"Concluída",cancelled:"Cancelada"};
  const analysisItems=(analyses??[]).map(item=>({
   name:"Análise Fiscal Individual",
@@ -40,7 +40,7 @@ export default async function Purchases(){const client=await createClient();cons
  const dx=diagnostics?.[0];const items:PurchaseItem[]=[
  ...analysisItems,
  ...(dx?[{name:"Diagnóstico Expresso IBS/CBS",desc:"Consulte o andamento da análise, documentos e resultado.",status:dx.status==="completed"?"Concluído":"Em acompanhamento",href:"/painel/diagnosticos"}]:[]),
- ...(orders??[]).filter(o=>encounters.has(o.product_id)&&o.paid_at).map(o=>{const schedule=schedules.get(o.product_id);const {active,until}=purchasedEncounterAccess(o,schedule);return {name:encounters.get(o.product_id)!.name,reference:o.id.slice(0,8),desc:!schedule?"A programação do encontro será confirmada.":active?(until?"Acesso até "+ebookAccessDateLabel(until)+".":"Acesso sem expiração."):"O período de acesso ao encontro foi encerrado.",status:!schedule?"Data a confirmar":active?"Inscrição confirmada":"Acesso encerrado",href:encounterDetailHref(o.id),cta:"Ver encontro"};}),
+ ...(orders??[]).filter(o=>encounters.has(o.product_id)&&o.paid_at).map(o=>{const schedule=schedules.get(o.id);const {active,until}=purchasedEncounterAccess(o,schedule);return {name:encounters.get(o.product_id)!.name,reference:o.id.slice(0,8),desc:!schedule?"A programação do encontro será confirmada.":active?(until?"Acesso até "+ebookAccessDateLabel(until)+".":"Acesso sem expiração."):"O período de acesso ao encontro foi encerrado.",status:!schedule?"Data a confirmar":active?"Inscrição confirmada":"Acesso encerrado",href:encounterDetailHref(o.id),cta:"Ver encontro"};}),
  ...ebookItems,
  ...(Boolean(subscription?.length)||access.allowed?[{name:"Fiscal na Prática",desc:"Consulte as entregas da assinatura e as informações de renovação.",status:access.allowed?"Assinatura ativa":"Acompanhar assinatura",href:"/painel/minha-assinatura",cta:"Abrir minha assinatura"}]:[])
  ];

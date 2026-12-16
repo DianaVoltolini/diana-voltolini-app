@@ -1,0 +1,30 @@
+name: Verify encounter class migration
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261215_encounter_classes.sql"
+      - "tests/sql/encounter-classes.sql"
+      - ".github/workflows/verify-encounter-classes-sql.yml"
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: encounter_classes_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise migration in disposable PostgreSQL
+        env:
+          PGPASSWORD: local-test-only
+        run: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d encounter_classes_test -f tests/sql/encounter-classes.sql

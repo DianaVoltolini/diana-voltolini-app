@@ -6,7 +6,7 @@ import { ensureClientAccess } from "@/lib/supabase/client-access";
 import { purchasedAccess, type PurchasedAccessOrder } from "@/lib/ebooks/access";
 
 import { purchasedEncounterAccess } from "@/lib/encounters/access";
-import { getEncounterSchedule } from "@/lib/encounters/schedules";
+import { getOrderEncounterSchedules } from "@/lib/encounters/classes";
 
 // Uma compra confirmada de qualquer um dos dois produtos concede acesso
 // ao MESMO e-book. O prazo do encontro parte da agenda, não do pagamento.
@@ -59,7 +59,7 @@ export async function getEbookPurchaseAccess(userId: string) {
   };
 
   const { data: orders, error: orderError } = await db.from("orders")
-    .select("product_id,paid_at,created_at,access_days")
+    .select("id,product_id,paid_at,created_at,access_days")
     .eq("user_id", userId)
     .in("product_id", productIds)
     .eq("status", "paid")
@@ -70,16 +70,16 @@ export async function getEbookPurchaseAccess(userId: string) {
 
   const paidOrders = orders ?? [];
   const directEbookOrders = paidOrders.filter(order => order.product_id === ebookId);
-  const schedule=encounterId?await getEncounterSchedule(encounterId):undefined;
-  function summarize(items:PurchasedAccessOrder[],encounter=false){
-    const rights=items.map(order=>encounter?purchasedEncounterAccess(order,schedule):purchasedAccess(order));
+  const encounterOrders=paidOrders.filter(order=>order.product_id===encounterId);
+  const {schedules,classes}=await getOrderEncounterSchedules(encounterOrders,(products??[]).filter(p=>p.id===encounterId));
+  function summarize(items:(PurchasedAccessOrder&{id:string})[],encounter=false){
+    const rights=items.map(order=>encounter?purchasedEncounterAccess(order,schedules.get(order.id)):purchasedAccess(order));
     const unlimited=rights.some(right=>right.active&&!right.until);
     const dates=rights.flatMap(right=>right.until?[right.until.getTime()]:[]);
     return {active:rights.some(right=>right.active),until:unlimited||!dates.length?null:new Date(Math.max(...dates))};
   }
   const direct=summarize(directEbookOrders);
-  const encounterOrders=paidOrders.filter(order=>order.product_id===encounterId);
-  const event=summarize(encounterOrders,true);
+  const event=summarize(encounterOrders.filter(o=>(classes.get(o.id)?.class_number??1)===1),true);
   const combined={active:direct.active||event.active,until:(direct.active&&!direct.until)||(event.active&&!event.until)?null:[direct.until,event.until].filter((d):d is Date=>d!==null).sort((a,b)=>b.getTime()-a.getTime())[0]??null};
   const directEbookExpiresAt=direct.until;
   const expiresAt=combined.until;

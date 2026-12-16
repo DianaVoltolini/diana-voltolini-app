@@ -5,7 +5,7 @@ import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
 import {purchasedEncounterAccess,encounterDetailHref} from "@/lib/encounters/access";
-import {getEncounterSchedule} from "@/lib/encounters/schedules";
+import {getOrderEncounterSchedule} from "@/lib/encounters/classes";
 import {getSupabaseAdmin} from "@/lib/supabase/admin";
 
 
@@ -31,7 +31,7 @@ export async function confirmEncounterAttendance(formData: FormData) {
   if (purchaseError || !purchase) redirect("/painel/encontro-online?erro=compra");
   const {data: product,error: productError} = await db.from("commerce_v2_products")
     .select("id").eq("sales_product_id",purchase.product_id).eq("product_type","online_event").maybeSingle();
-  if (productError || !product||!purchasedEncounterAccess(purchase,await getEncounterSchedule(purchase.product_id)).active) redirect("/painel/encontro-online?erro=compra");
+  if (productError || !product||!purchasedEncounterAccess(purchase,await getOrderEncounterSchedule(purchase)).active) redirect("/painel/encontro-online?erro=compra");
 
   const {error: saveError} = await db.from("encounter_attendance_confirmations")
     .upsert({order_id:orderId,user_id:userId,attendee_name:attendeeName,
