@@ -120,6 +120,8 @@ export async function updateSession(
     pathname === "/api/marketing/welcome/run" ||
     pathname === "/api/marketing/manual-queue/run" ||
     pathname === "/api/marketing/blog-news/run" ||
+    // O endpoint de lembretes autentica a automação com MARKETING_CRON_SECRET.
+    pathname === "/api/encounters/reminders/run" ||
     pathname === "/newsletter/descadastrar" ||
     pathname === "/solicitar-analise-fiscal" ||
     /^\/proposta\/analise-fiscal\/[a-f0-9]{64}$/.test(pathname);
